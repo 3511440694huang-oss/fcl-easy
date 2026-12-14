@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  实心按钮底（「开始安装」）：唯一强调色 #A8C7FA + 24dp 全圆角（高 48dp），
+  叙述按下叠 12% 深蓝涟漪，不位移、不放大、不加阴影。
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/easy_ripple_dark">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/easy_accent" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</ripple>

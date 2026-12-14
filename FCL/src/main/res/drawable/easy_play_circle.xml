@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「开始游戏」行左侧的 40dp 视觉锚点：强调色实心圆 + on-accent 播放三角。
+  纯 vector，不引入图片资源；三角用 on-accent 而不是纯白，白在 #A8C7FA 上只有 1.6:1 对比度，看不见。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+
+    <path
+        android:fillColor="@color/easy_accent"
+        android:pathData="M20,0A20,20 0,1 0,20,40A20,20 0,1 0,20,0Z" />
+
+    <path
+        android:fillColor="@color/easy_on_accent"
+        android:pathData="M16.5,12.5L28,20L16.5,27.5Z" />
+</vector>

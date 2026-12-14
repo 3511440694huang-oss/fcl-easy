@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 模组图标占位底：40dp 圆形、页面底色，图片没加载出来时是一块安静的深色圆。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/easy_bg" />
+</shape>

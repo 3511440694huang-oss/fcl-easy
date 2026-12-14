@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  组卡 / 正文卡：16dp 圆角纯色卡片（#28282A），无描边、无阴影。
+  用在指令页的输入卡、结果卡这类「里面不是一行行可点行」的容器。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/easy_surface" />
+    <corners android:radius="16dp" />
+</shape>

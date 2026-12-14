@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FCL-Easy 定制版文案。
+  规则：全部中文大白话，不出现「JVM / 实例 / 加载器 / 版本清单」这类词。
+  所有键以 easy_ 开头，避免和 FCL 原有 strings.xml 冲突。
+-->
+<resources>
+
+    <!-- ========== 通用 ========== -->
+    <string name="easy_app_name">我的世界</string>
+    <string name="easy_ok">知道了</string>
+    <string name="easy_cancel">取消</string>
+    <string name="easy_retry">重试</string>
+    <string name="easy_back">返回</string>
+    <string name="easy_loading">请稍等…</string>
+    <string name="easy_unknown_error">出了点问题，请重试</string>
+
+    <!-- ========== 首次准备页 ========== -->
+    <string name="easy_boot_title">第一次打开，正在准备游戏</string>
+    <string name="easy_boot_hint">只需要等这一次，以后点开就能玩</string>
+    <string name="easy_boot_failed">准备失败了</string>
+    <string name="easy_boot_failed_hint">请检查手机剩余空间（建议留 3GB 以上），然后点下面按钮重试</string>
+    <string name="easy_boot_done">准备完成，马上开始</string>
+
+    <!-- ========== 首页 ========== -->
+    <string name="easy_home_play">开 始 游 戏</string>
+    <string name="easy_home_play_sub">点一下就能玩</string>
+    <string name="easy_home_install">安装新内容</string>
+    <string name="easy_home_install_sub">把群里的指令粘贴进来</string>
+    <string name="easy_home_status">游戏版本：%1$s</string>
+    <string name="easy_home_status_mods">已装内容：%1$d 个</string>
+    <string name="easy_home_preparing">正在准备游戏文件…</string>
+    <string name="easy_home_not_ready">游戏还在准备，请稍等</string>
+
+    <!-- ========== 指令页 ========== -->
+    <string name="easy_cmd_title">安装新内容</string>
+    <string name="easy_cmd_hint">把群主发的文字整段粘贴到下面，然后点「开始安装」</string>
+    <string name="easy_cmd_input_hint">在这里粘贴指令，例如：\n#装 钠</string>
+    <string name="easy_cmd_paste">粘贴</string>
+    <string name="easy_cmd_run">开 始 安 装</string>
+    <string name="easy_cmd_clear">清空</string>
+    <string name="easy_cmd_empty">请先粘贴一段指令</string>
+    <string name="easy_cmd_running">正在安装…</string>
+    <string name="easy_cmd_done">安装完成</string>
+    <string name="easy_cmd_done_hint">回到首页点「开始游戏」就能用上</string>
+    <string name="easy_cmd_help">不知道粘贴什么？点这里看说明</string>
+    <string name="easy_cmd_help_title">指令说明</string>
+    <string name="easy_cmd_help_body">群主会在群里发「指令」，你把它整段复制，粘贴到上面的框里，点「开始安装」就行。\n\n常用指令：\n#装 钠 —— 装一个叫「钠」的优化模组\n#卸 钠 —— 卸载\n#查 —— 看看现在装了什么\n#修 —— 游戏出问题时用这个修复\n#源 —— 切换下载源\n#重置配置 —— 恢复默认设置\n#版本 —— 查看版本信息\n#帮助 —— 看这段说明\n\n一条指令一行，可以一次粘贴很多行。</string>
+    <string name="easy_cmd_reject_url">指令里不能带网址，请找群主要正确的指令</string>
+    <string name="easy_cmd_reject_unknown">看不懂这一行：%1$s</string>
+    <string name="easy_cmd_line_progress">(%1$d/%2$d) %3$s</string>
+
+    <!-- ========== 错误提示（技术原因 → 人话） ========== -->
+    <string name="easy_err_network">网络连不上，请检查手机有没有网，然后再试一次</string>
+    <string name="easy_err_disk">手机空间不够了，请清理一些空间再试</string>
+    <string name="easy_err_not_found">没找到这个内容，可能是名字写错了，请找群主确认</string>
+    <string name="easy_err_no_version">这个内容不支持当前游戏版本</string>
+    <string name="easy_err_download">下载失败了，请再试一次</string>
+    <string name="easy_err_crash">游戏上次意外退出，可以点「修复」试试</string>
+
+    <!-- ========== 版本信息 ========== -->
+    <string name="easy_version_info">客户端 %1$s · 游戏 %2$s</string>
+
+    <!-- ========== 首次起名 ========== -->
+    <string name="easy_name_title">给自己起个名字</string>
+    <string name="easy_name_hint">这是你在游戏里的名字，进同一个服务器时朋友会看到它</string>
+    <string name="easy_name_default">玩家</string>
+    <string name="easy_name_invalid">名字只能用英文、数字、下划线，3-16 位（比如 huang_2024）</string>
+
+    <!-- ========== 模组浏览 ========== -->
+    <string name="easy_browse">浏览模组</string>
+    <string name="easy_browse_sub">按分类看、按热门排、打错字也能搜</string>
+    <string name="easy_browse_entry">浏览模组</string>
+    <string name="easy_browse_title">模组库</string>
+    <string name="easy_browse_search_hint">搜模组名，打错字也能找到</string>
+    <string name="easy_browse_hot">热门</string>
+    <string name="easy_browse_loading">正在加载…</string>
+    <string name="easy_browse_empty">没找到，换个词试试</string>
+    <string name="easy_browse_install">安装</string>
+    <string name="easy_browse_installing">安装中…</string>
+    <string name="easy_browse_installed">已装</string>
+    <string name="easy_browse_done">装好了，回首页点开始游戏就能用</string>
+    <string name="easy_browse_downloads">%1$s 次下载</string>
+
+    <string name="easy_mod_search_hint">搜模组名，打错字也能找到</string>
+    <string name="easy_mod_loading">正在加载…</string>
+    <string name="easy_mod_empty">没找到，换个词试试</string>
+    <string name="easy_mod_install">安装</string>
+    <string name="easy_mod_installed">已装</string>
+    <string name="easy_mod_installing">安装中…</string>
+    <string name="easy_mod_install_done">装好了，回首页点开始游戏就能用</string>
+    <string name="easy_mod_downloads">%1$s 次下载</string>
+    <string name="easy_mod_hot">热门</string>
+    <!-- ========== 横竖屏切换 ========== -->
+    <string name="easy_rotate_auto">自动</string>
+    <string name="easy_rotate_land">横屏</string>
+    <string name="easy_rotate_port">竖屏</string>
+    <string name="easy_rotate_hint">点一下切换：自动 / 横屏 / 竖屏</string>
+</resources>

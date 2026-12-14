@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FCL-Easy 首页（就绪态）· 竖屏 411×914dp · layout-port
+
+  与横屏 res/layout/activity_easy_home.xml 一一对应，只差尺寸：
+    56dp 工具栏    │ 「我的世界」22sp Medium（无返回键，本页是根）
+    1dp 分割线     │ easy_divider
+    组卡（16dp）   │ 三行 Chrome 设置项：开始游戏 96dp（主文字 20sp）、
+                   │ 安装新内容 / 浏览模组 72dp（主文字 16sp）；行卡 4dp 圆角、
+                   │ 行间 2dp 缝露出页面底色，整组由 clipToOutline 裁成 16dp。
+                   │ 左右边距 16dp。
+    底部状态行     │ easyStatus 12sp 次文字色，距底 16dp（横屏是 12dp）
+
+  id 与类型必须和 EasyHomeActivity.kt 完全一致：
+    easyPlay / easyInstall / easyBrowse 均为 LinearLayout，easyStatus 为 TextView。
+-->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/easy_bg">
+
+    <!-- ==================== 工具栏：56dp，只有标题 ==================== -->
+    <TextView
+        android:id="@+id/homeTitle"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/easy_app_name"
+        android:textColor="@color/easy_text"
+        android:textSize="22sp"
+        app:layout_constraintEnd_toStartOf="@id/easyRotate"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 方向切换：点一下在「自动 / 横屏 / 竖屏」之间循环 -->
+    <TextView
+        android:id="@+id/easyRotate"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:minWidth="56dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="16dp"
+        android:text="@string/easy_rotate_auto"
+        android:textColor="@color/easy_accent"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toBottomOf="@id/homeTitle"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/homeTitle" />
+
+    <View
+        android:id="@+id/homeDivider"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/easy_divider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/homeTitle" />
+
+    <!-- ==================== 设置项组卡 ==================== -->
+    <LinearLayout
+        android:id="@+id/homeGroup"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/easy_group_clip"
+        android:clipToOutline="true"
+        android:orientation="vertical"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/homeDivider">
+
+        <!-- ===== 行 1：开始游戏（竖屏下加高到 96dp，主文字 20sp） ===== -->
+        <LinearLayout
+            android:id="@+id/easyPlay"
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:background="@drawable/easy_row_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/easy_play_circle" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/easy_home_play"
+                    android:textColor="@color/easy_text"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/easy_home_play_sub"
+                    android:textColor="@color/easy_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/easy_ic_chevron" />
+        </LinearLayout>
+
+        <!-- ===== 行 2：安装新内容 ===== -->
+        <LinearLayout
+            android:id="@+id/easyInstall"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/easy_row_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/easy_ic_install" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/easy_home_install"
+                    android:textColor="@color/easy_text"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/easy_home_install_sub"
+                    android:textColor="@color/easy_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/easy_ic_chevron" />
+        </LinearLayout>
+
+        <!-- ===== 行 3：浏览模组（副标题沿用已有资源，未新增 string） ===== -->
+        <LinearLayout
+            android:id="@+id/easyBrowse"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/easy_row_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/easy_ic_browse" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/easy_browse_entry"
+                    android:textColor="@color/easy_text"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/easy_browse_sub"
+                    android:textColor="@color/easy_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/easy_ic_chevron" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ==================== 底部状态行：游戏版本 + 已装内容数，距底 16dp ==================== -->
+    <TextView
+        android:id="@+id/easyStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/easy_loading"
+        android:textColor="@color/easy_text_secondary"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:text="游戏版本：1.21.11 · 已装内容：23 个" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

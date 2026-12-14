@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "easytouch",
+  "version": "${version}",
+  "name": "EasyTouch",
+  "description": "触屏友好的背包整理按钮（40×16，所有有玩家背包的界面可见）+ 长按合成结果槽渐加速合成（背包 2×2、工作台、切石机等所有有结果槽的界面，纯鼠标左键，不依赖键盘）。",
+  "authors": [
+    "FCL-Easy"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "icon": "assets/easytouch/icon.png",
+  "mixins": [
+    "easytouch.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21"
+  }
+}

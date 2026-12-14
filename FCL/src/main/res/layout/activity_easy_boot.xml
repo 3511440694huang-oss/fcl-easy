@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  首次准备页 · 横屏版（约 914×386dp）
+
+  横屏下横向排布更自然：整块内容纵向居中，进度条和百分比横排成一行。
+  用户在这个阶段什么也点不了（除了失败后的「重试」）。
+  失败时由 Activity 把 bootDetail / bootRetry 设成 VISIBLE，线性布局会自动把它们撑出来，
+  整块内容继续居中，不会把进度条挤出屏幕。
+  颜色全部走 @color/easy_*（与竖屏 layout-port 版一致）。
+-->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/easy_bg"
+    android:paddingStart="24dp"
+    android:paddingTop="16dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="16dp">
+
+    <LinearLayout
+        android:id="@+id/bootContent"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.46">
+
+        <!-- 标题：22sp 主文字色加粗，靠上居中（文案由 Activity 覆盖：准备中 / 准备失败 / 准备完成） -->
+        <TextView
+            android:id="@+id/bootTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/easy_boot_title"
+            android:textColor="@color/easy_text"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <!-- 进度条 + 百分比：横排，整行居中 -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ProgressBar
+                android:id="@+id/bootBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="300dp"
+                android:layout_height="8dp"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/easy_progress" />
+
+            <!-- 固定最小宽度，百分比从 0% 涨到 100% 时整行不会左右跳动 -->
+            <TextView
+                android:id="@+id/bootPercent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:minWidth="56dp"
+                android:text="0%"
+                android:textColor="@color/easy_accent"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 当前动作 / 说明：14sp 次文字色（文案由 Activity 覆盖） -->
+        <TextView
+            android:id="@+id/bootMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="@string/easy_boot_hint"
+            android:textColor="@color/easy_text_secondary"
+            android:textSize="14sp" />
+
+        <!-- 失败原因：13sp 错误色，平时 GONE -->
+        <TextView
+            android:id="@+id/bootDetail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="@color/easy_error"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:text="写入文件失败：空间不足"
+            tools:visibility="visible" />
+
+        <!-- 重试：200dp × 56dp，居中，平时 GONE -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/bootRetry"
+            android:layout_width="200dp"
+            android:layout_height="56dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/easy_btn_filled"
+            android:backgroundTint="@null"
+            android:fontFamily="sans-serif-medium"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:stateListAnimator="@null"
+            android:text="@string/easy_retry"
+            android:textAllCaps="false"
+            android:textColor="@color/easy_on_accent"
+            android:textSize="17sp"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

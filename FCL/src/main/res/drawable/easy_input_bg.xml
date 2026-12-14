@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 输入框内嵌底：#1F1F1F（比卡片暗一档）+ 8dp 圆角，看起来像卡片里挖出的一块。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/easy_bg" />
+    <corners android:radius="8dp" />
+</shape>

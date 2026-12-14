@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Chrome 标准动效曲线：200ms、cubic-bezier(.2,0,0,1)。
+  easy 三个页面目前所有按压反馈都由 ripple 完成（系统驱动、无弹簧、无回弹），
+  这个曲线留给之后需要显式动画的地方（如列表重排、状态切换），不要再用 Overshoot/Spring。
+-->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:pathData="M0,0 C0.2,0 0,1 1,1" />

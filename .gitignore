@@ -1,0 +1,85 @@
+# ---------------------------------------------------------------------------
+# FCL-Easy · 源码仓库忽略规则
+# 只影响 Git 跟踪；本机生成的文件仍保留在磁盘上。
+# ---------------------------------------------------------------------------
+
+# Gradle / Kotlin / Android 构建产物
+.gradle/
+build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+android-ndk-r26d/
+release
+*.apk
+*.aab
+*.apks
+*.idsig
+*.hprof
+output.json
+google-services.json
+
+# 子模块内的构建缓存（上面的 build/ 与 .gradle/ 规则已覆盖，这里显式列出便于审阅）
+mods/easytouch/.gradle/
+mods/easytouch/build/
+
+# 本地配置（SDK 路径、签名口令等）
+local.properties
+secrets.properties
+.env
+.env.*
+*.jks
+*.keystore
+*.pepk
+*.p12
+*.pfx
+*.pem
+*.key
+
+# 预置包：含 Minecraft 原版文件与第三方 mod / 资源包 / 光影，只在本机生成，不随源码入库
+FCL/src/main/assets/easy/preset.zip
+FCL/src/main/assets/easy/preset-manifest.json
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 日志、临时文件、系统/编辑器垃圾
+*.log
+*.tmp
+*.temp
+*.part
+*.bak
+*~
+*.swp
+.DS_Store
+Thumbs.db
+
+# 根目录工具临时元数据（若在本机生成）
+/fcl.json
+/vm.json
+/.tools.json
+
+# IDE / 本机 agent 配置
+*.iml
+.idea/
+.trae/
+.vscode/
+AGENTS.md
+/.zcode/
+.zcodeignore
+/.dsh
+
+# 上游生成文件（文件可能不存在，保持忽略）
+FCL/src/main/java/com/mio/Main.kt
+
+# 内部开发文档 / 审计报告 / 过程记录：不随公开仓库发布，本地保留
+/CONTRACT.md
+/docs/plans/
+/docs/source-reading/
+/docs/audit/
+/docs/icon-issue-report.md
+/docs/input-audit.md
+/docs/chain-mining-fix-report.md
+/docs/weblate.md

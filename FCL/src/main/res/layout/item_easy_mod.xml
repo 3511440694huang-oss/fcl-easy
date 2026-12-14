@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  模组库列表的一行：72dp（图标 + 标题 + 副标题的两行行卡），Chrome 设置页行卡样式。
+
+  左：40dp 圆形图标（modIcon）
+  中：标题 16sp #E3E3E3（modTitle）+ 简介 14sp #9AA0A6（modDesc）
+  右：下载量 12sp #9AA0A6（modDownloads）+ 安装动作文字按钮（modAction）
+
+  组内行：4dp 圆角 + 2dp 上缝，整行可点（点整行等于点「安装」）。
+  行背景用 easy_row_card（自带 12% 白涟漪），外圈 16dp 圆角由父级组卡 clipToOutline 裁出来。
+  文案颜色在代码里会被 setTextColor 覆盖（安装中/已装/可安装三态），这里只给设计期取值。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="72dp"
+    android:layout_marginTop="2dp"
+    android:background="@drawable/easy_row_card"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
+
+    <ImageView
+        android:id="@+id/modIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/easy_icon_bg"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/modTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/easy_text"
+            android:textSize="16sp"
+            tools:text="钠" />
+
+        <TextView
+            android:id="@+id/modDesc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/easy_text_secondary"
+            android:textSize="14sp"
+            tools:text="大幅提升帧数的渲染引擎" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/modDownloads"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:textColor="@color/easy_text_secondary"
+            android:textSize="12sp"
+            tools:text="2.6亿次下载" />
+
+        <TextView
+            android:id="@+id/modAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/easy_btn_text"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minWidth="56dp"
+            android:paddingStart="12dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/easy_accent"
+            android:textSize="14sp"
+            tools:text="安装" />
+    </LinearLayout>
+
+</LinearLayout>

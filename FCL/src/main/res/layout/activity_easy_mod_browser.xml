@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  模组库（横屏 914×386dp）· Chrome for Android 深色设置页视觉
+
+  结构（自上而下）：
+    56dp 工具栏   │ 返回箭头 easyBack（24dp / 48dp 热区） + 「模组库」22sp Medium
+    1dp 分割线    │ #3C4043
+    48dp 搜索胶囊 │ easySearch（#28282A / 24dp 全圆角 / 左侧 24dp 放大镜 / 提示 16sp 次文字色）
+    分类 chips    │ 外层滚动 easyCategories → 内层 easyChipRow（代码往这里 addChip）
+                    chip 32dp 高胶囊（40dp 控件里缩 4dp 画，代码里设置高度）
+    列表大卡      │ 16dp 圆角的组卡，内层行 72dp / 4dp 圆角 / 2dp 缝隙；easyState + easyRetry 居中覆盖
+
+  注意：EasyModBrowserActivity.kt 里 chipRow = findViewById<LinearLayout>(R.id.easyChipRow)
+  并对它 removeAllViews()/addView()，所以 easyChipRow 必须是内层 LinearLayout；
+  easyCategories 是外层横向滚动容器（当前代码不读，保留 id 兼容）。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/easy_bg"
+    android:orientation="vertical">
+
+    <!-- ==================== 工具栏：56dp ==================== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="16dp">
+
+        <ImageView
+            android:id="@+id/easyBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/easy_back"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/easy_ic_back" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/easy_browse_title"
+            android:textColor="@color/easy_text"
+            android:textSize="22sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/easy_divider" />
+
+    <!-- ==================== 内容区（左右 16dp） ==================== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+
+        <!-- 搜索胶囊：48dp 高、全圆角 -->
+        <EditText
+            android:id="@+id/easySearch"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/easy_search_bg"
+            android:drawableStart="@drawable/easy_ic_search"
+            android:drawablePadding="12dp"
+            android:gravity="center_vertical"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:singleLine="true"
+            android:textColor="@color/easy_text"
+            android:textColorHint="@color/easy_text_secondary"
+            android:textSize="16sp"
+            tools:hint="搜模组名，打错字也能找到" />
+
+        <!-- 分类 chips：横向滚动 -->
+        <HorizontalScrollView
+            android:id="@+id/easyCategories"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:clipToPadding="false"
+            android:fillViewport="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/easyChipRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <!-- ==================== 列表大卡：16dp 圆角 ==================== -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/easy_group_clip"
+            android:clipToOutline="true">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/easyList"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scrollbars="vertical" />
+
+            <!-- 加载中 / 空结果 / 失败：居中覆盖，正常情况下两个都 GONE -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/easyState"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="@color/easy_text_secondary"
+                    android:textSize="14sp"
+                    tools:text="正在加载…" />
+
+                <TextView
+                    android:id="@+id/easyRetry"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/easy_btn_text"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:minWidth="96dp"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:text="@string/easy_retry"
+                    android:textColor="@color/easy_accent"
+                    android:textSize="14sp"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+</LinearLayout>

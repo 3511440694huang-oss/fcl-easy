@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  选中的分类 chip：32dp 高胶囊（16dp 圆角）+ 唯一强调色 #A8C7FA 底。
+  文字颜色由 EasyModBrowserActivity.kt 的 setTextColor 决定（见交付说明里的越界提示）。
+  高度处理同 easy_chip.xml：40dp 控件里缩 4dp 画 32dp 胶囊。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:bottom="4dp"
+        android:top="4dp">
+        <ripple android:color="@color/easy_ripple_dark">
+            <item android:id="@android:id/mask">
+                <shape android:shape="rectangle">
+                    <solid android:color="#FFFFFFFF" />
+                    <corners android:radius="16dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/easy_accent" />
+                    <corners android:radius="16dp" />
+                </shape>
+            </item>
+        </ripple>
+    </item>
+</layer-list>

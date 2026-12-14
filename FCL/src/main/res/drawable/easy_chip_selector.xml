@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  分类 chip 的选中态选择器（选中 → 强调色胶囊，未选中 → 卡片色胶囊）。
+
+  备注：当前 EasyModBrowserActivity.kt 用 setBackgroundResource(easy_chip / easy_chip_on)
+  直接按索引切背景，没有走 state_selected，所以这个选择器暂时是备用资源；
+  等代码侧改成 setSelected() 后把两个 setBackgroundResource 换成它即可。
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/easy_chip_on"
+        android:state_selected="true" />
+    <item android:drawable="@drawable/easy_chip" />
+</selector>

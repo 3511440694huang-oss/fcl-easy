@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FCL-Easy · Chrome for Android 深色设置页色板（全项目唯一色源）
+
+  规则：
+  - easy 页面（首页 / 模组库 / 安装新内容）和首次准备页的可见颜色一律引用这里的 token，
+    布局与 drawable 的可见色不写十六进制（ripple mask 的 #FFFFFFFF 只是 alpha 形状，不显示为颜色）。
+  - 强调色只有 easy_accent 一个，原来的旧绿色已全部移除。
+  - 不用纯黑 #000、不用纯白 #FFF 当正文：底色 #1F1F1F、主文字 #E3E3E3。
+-->
+<resources>
+
+    <!-- 页面底：比卡片暗一档，层级只靠明度差，不画边框不堆阴影 -->
+    <color name="easy_bg">#1F1F1F</color>
+
+    <!-- 卡片 / 行卡 / 搜索框 / chip 填充 -->
+    <color name="easy_surface">#28282A</color>
+
+    <!-- 唯一强调色：选中、链接、实心按钮、进度条 -->
+    <color name="easy_accent">#A8C7FA</color>
+
+    <!-- 强调色上的字与图形 -->
+    <color name="easy_on_accent">#0B1D38</color>
+
+    <!-- 主文字：标题、列表行标题、输入文字、结果文字 -->
+    <color name="easy_text">#E3E3E3</color>
+
+    <!-- 次文字：副标题、说明、提示、状态行、图标 -->
+    <color name="easy_text_secondary">#9AA0A6</color>
+
+    <!-- 分割线与描边（Chrome 工具栏下 1dp 线、进度条轨道） -->
+    <color name="easy_divider">#3C4043</color>
+
+    <!-- 按下叠层：深色底上叠 12% 白（Material / Chrome 的按压反馈） -->
+    <color name="easy_ripple">#1FFFFFFF</color>
+
+    <!-- 按下叠层：强调色按钮上叠 12% 深蓝，避免白叠白看不见 -->
+    <color name="easy_ripple_dark">#1F0B1D38</color>
+
+    <color name="easy_error">#F2B8B5</color>
+</resources>

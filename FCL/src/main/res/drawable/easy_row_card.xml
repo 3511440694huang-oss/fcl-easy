@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  列表行卡（组内行）：#28282A + 4dp 圆角 + 12% 白涟漪。
+  多行放进 @drawable/easy_group_clip 的 16dp 圆角容器里，行与行之间留 2dp 露出页面底色，
+  容器外圈四个角由父级 clip 成 16dp —— 这就是 Chrome 设置页「组外 16 / 组内 4」的做法。
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/easy_ripple">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/easy_surface" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+</ripple>

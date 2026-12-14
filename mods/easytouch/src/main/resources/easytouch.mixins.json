@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.easytouch.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "HandledScreenMixin",
+    "MinecraftClientMixin",
+    "MouseMixin",
+    "RecipeBookScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

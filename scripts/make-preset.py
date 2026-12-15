@@ -29,6 +29,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import zipfile
 from pathlib import Path
@@ -43,6 +44,11 @@ DEFAULT_OUT = REPO_ROOT / "FCL/src/main/assets/easy/preset.zip"
 
 TARGET_VERSION = "fabric-loader-0.20.1-1.21.11"
 BASE_VERSION = "1.21.11"
+
+# v1.13：随包 mod 只保留游戏会用到的两种语言。手机端语言是 zh_cn，缺翻译时回退 en_us；
+# 其余 20~100 种语言文件在每次资源重载时都会被扫描，却永远不会被选中。
+LANG_KEEP = {"en_us.json", "zh_cn.json"}
+MINECRAFT_LANG_PARTS = 4  # assets/<namespace>/lang/<file>.json
 
 # 实例目录下永远不带的东西（用户私有 / 临时产物）
 INSTANCE_EXCLUDE_DIRS = {
@@ -88,6 +94,53 @@ def human(n: int) -> str:
             return f"{n:.1f}{unit}"
         n /= 1024
     return f"{n:.1f}TB"
+
+
+def prepare_mod_jar(src: Path, dst: Path, strip_cloth: bool) -> tuple[int, int]:
+    """重打包随包 mod：去掉多余语言文件；若顶层已有 cloth-config，再去掉内嵌旧版。
+
+    返回 (删除的语言文件数, 删除的内嵌 cloth-config jar 数)。只改资源与 fabric.mod.json
+    的 jars 声明，不动 class / mixin 配置；Fabric 不校验 mod jar 签名，重打包安全。
+    """
+    removed_lang = 0
+    removed_nested = 0
+    with zipfile.ZipFile(src, "r") as zin:
+        nested_cloth = set()
+        if strip_cloth:
+            for name in zin.namelist():
+                base = name.rsplit("/", 1)[-1]
+                if name.startswith("META-INF/jars/") and base.startswith("cloth-config-") \
+                        and base.endswith(".jar"):
+                    nested_cloth.add(name)
+        with zipfile.ZipFile(dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zout:
+            for info in zin.infolist():
+                name = info.filename
+                if name in nested_cloth:
+                    removed_nested += 1
+                    continue
+                parts = name.split("/")
+                if (len(parts) == MINECRAFT_LANG_PARTS and parts[0] == "assets"
+                        and parts[2] == "lang" and name.endswith(".json")
+                        and parts[-1] not in LANG_KEEP):
+                    removed_lang += 1
+                    continue
+                data = zin.read(name)
+                if name == "fabric.mod.json" and nested_cloth:
+                    try:
+                        mod = json.loads(data.decode("utf-8"))
+                        jars = mod.get("jars")
+                        if isinstance(jars, list):
+                            kept = [j for j in jars
+                                    if not (isinstance(j, dict) and j.get("file") in nested_cloth)]
+                            if kept:
+                                mod["jars"] = kept
+                            else:
+                                mod.pop("jars", None)
+                            data = json.dumps(mod, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                    except Exception:
+                        pass
+                zout.writestr(info, data)
+    return removed_lang, removed_nested
 
 
 class Collector:
@@ -223,11 +276,40 @@ def main() -> int:
 
     total_raw = 0
     written = 0
-    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+    lang_stripped = 0
+    lang_jars = 0
+    nested_stripped = 0
+    nested_jars = 0
+    source_sizes = {}
+    mod_prefix = f"versions/{TARGET_VERSION}/mods/"
+    # 顶层是否已有 cloth-config：有才剥离其它 mod 内嵌的旧版，避免误删唯一副本。
+    has_top_cloth = any(
+        arc.startswith(mod_prefix) and arc.endswith(".jar")
+        and arc.rsplit("/", 1)[-1].startswith("cloth-config-")
+        for _, arc in col.entries
+    )
+    with tempfile.TemporaryDirectory(prefix="fcl-preset-") as tmpdir, \
+            zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         for disk, arc in col.entries:
             try:
-                z.write(disk, arc)
-                total_raw += disk.stat().st_size
+                src = disk
+                # v1.13：mods 里的 jar 先剥掉多余语言文件/内嵌重复库再打进预置包。
+                if arc.startswith(mod_prefix) and arc.endswith(".jar"):
+                    stripped = Path(tmpdir) / (arc.rsplit("/", 1)[-1] + ".stripped")
+                    removed_lang, removed_nested = prepare_mod_jar(disk, stripped, has_top_cloth)
+                    if removed_lang > 0 or removed_nested > 0:
+                        src = stripped
+                        # 记录改造前的大小：App 升级时只在本地 jar 仍是这个旧版本
+                        # （或明显截断）时才替换，避免覆盖用户自己更新过的同名 mod。
+                        source_sizes[arc] = disk.stat().st_size
+                        lang_stripped += removed_lang
+                        if removed_lang > 0:
+                            lang_jars += 1
+                        nested_stripped += removed_nested
+                        if removed_nested > 0:
+                            nested_jars += 1
+                z.write(src, arc)
+                total_raw += src.stat().st_size
                 written += 1
             except OSError as e:
                 print(f"[!] 跳过 {arc}: {e}")
@@ -242,6 +324,10 @@ def main() -> int:
         "rawBytes": total_raw,
         "zipBytes": size,
         "withFabricCache": not args.no_fabric_cache,
+        "strippedLangFiles": lang_stripped,
+        "strippedLangJars": lang_jars,
+        "strippedNestedJars": nested_stripped,
+        "sourceSizes": source_sizes,
         "excluded": sorted(INSTANCE_EXCLUDE_DIRS | set(INSTANCE_EXCLUDE_FILES)),
     }
     manifest_path = out.parent / "preset-manifest.json"
@@ -252,6 +338,10 @@ def main() -> int:
     print(f"     原始 {human(total_raw)} / 压缩后 {human(size)} "
           f"({size / total_raw * 100:.1f}%)")
     print(f"     耗时 {time.time() - t0:.1f}s")
+    if lang_jars:
+        print(f"     语言精简: {lang_jars} 个 mod，删除 {lang_stripped} 个非 en_us/zh_cn 语言文件")
+    if nested_jars:
+        print(f"     依赖去重: {nested_jars} 个 mod 的内嵌旧版 cloth-config 已移除（{nested_stripped} 个 jar）")
     print("[!] 预置包含 Minecraft 原版文件与第三方 mod / 资源包 / 光影，"
           "只用于本机生成和分发，切勿提交到公开源码仓库。")
     if col.skipped:

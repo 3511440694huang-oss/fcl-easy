@@ -66,7 +66,17 @@ public abstract class MouseMixin {
         // 1) 「整理」按钮优先于槽位点击。
         if (access.easytouch$hasSortButton() && access.easytouch$isOverSortButton(mouseX, mouseY)) {
             CraftTask.cancel(); // 整理期间不保留任何长按合成状态
-            SortHelper.sort(handled);
+            try {
+                SortHelper.sort(handled);
+            } catch (Throwable t) {
+                // v1.3：整理失败不能把异常抛进原版点击链；给玩家一句可理解的提示。
+                System.err.println("[easytouch] sort failed: " + t);
+                if (client.player != null) {
+                    client.player.sendMessage(
+                        net.minecraft.text.Text.literal("整理失败，请再点一次"), true
+                    );
+                }
+            }
             ci.cancel();
             return;
         }

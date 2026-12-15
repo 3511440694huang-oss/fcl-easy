@@ -12,7 +12,7 @@ object EasyContract {
     const val TARGET_VERSION = "fabric-loader-0.20.1-1.21.11"
 
     /** 对外发行版号（文件名/README/关于里使用；与 Android versionName 分开维护） */
-    const val EASY_RELEASE = "v1.12"
+    const val EASY_RELEASE = "v1.13"
 
     /** 预置实例对应的原版版本号，用于给界面显示和做兼容性判断 */
     const val BASE_VERSION = "1.21.11"
@@ -24,10 +24,13 @@ object EasyContract {
      * 预置包内容版本。每次重新生成 preset.zip 时必须 +1，
      * App 发现本地 marker 记录的版本低于此值会重新解压。
      */
-    const val PRESET_VERSION = 8   // 8: 移除 Controlify（无手柄防 HID 报错）+ 独立 YACL；关闭启动更新检查/遥测；REI 缓存渲染；模拟距离 12→6
+    const val PRESET_VERSION = 9   // 9: v1.13 性能改造——移除 BetterF3、随包 mod 语言精简、EasyTouch 1.3、EasyBoost 1.0
 
     /** 随预置包分发的自研触屏模组 jar（mods/ 下的文件名） */
-    const val EASY_MOD_JAR = "easytouch-1.2.0.jar"
+    const val EASY_MOD_JAR = "easytouch-1.3.0.jar"
+
+    /** v1.13 起随包的性能补丁模组 jar（mods/ 下的文件名）；旧版本由 EasyBootstrap 清理 */
+    const val EASY_BOOST_JAR = "easyboost-1.0.0.jar"
 
     /** 首次启动自动创建的离线账户名 */
     const val DEFAULT_PLAYER = "玩家"
@@ -37,6 +40,16 @@ object EasyContract {
 
     /** prefs key：预置包已解压的版本号 */
     const val KEY_PRESET_DONE = "preset_version"
+
+    /** Splash → EasyHome 的 Intent extra：启动时预置包是否已就绪（由 IO 线程算好） */
+    const val EXTRA_PRESET_READY = "easy_preset_ready"
+
+    /**
+     * 运行环境（Java 21 / LWJGL / Caciocavallo / JNA）的版本。
+     * 只要 APK 里的运行环境资源有变化就 +1；EasyBootstrap 会据此重装，
+     * 不再只凭「目录里有 version 文件」判断已就绪。
+     */
+    const val RUNTIME_VERSION = 1
 
     /** prefs key：用户是否已经看过首次引导 */
     const val KEY_INTRO_DONE = "intro_done"

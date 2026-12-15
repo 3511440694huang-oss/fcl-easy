@@ -40,6 +40,13 @@ public abstract class HandledScreenMixin implements EasyScreenAccess {
 
     @Shadow public abstract ScreenHandler getScreenHandler();
 
+    /** v1.3：每帧都遍历全部槽位判断「有没有玩家主背包槽」没有必要，按 ScreenHandler 缓存结果。 */
+    @Unique private ScreenHandler easytouch$cachedHandler;
+    @Unique private boolean easytouch$cachedHasPlayerSlots;
+
+    /** 只打印一次渲染异常，避免异常路径每帧刷日志。 */
+    @Unique private static boolean easytouch$renderErrorLogged;
+
     /** 原版 private 方法，暴露给 MouseMixin 复用（体在 Mixin 应用时被丢弃/重定向）。 */
     @Shadow private Slot getSlotAt(double mouseX, double mouseY) {
         throw new AssertionError();
@@ -65,14 +72,22 @@ public abstract class HandledScreenMixin implements EasyScreenAccess {
         }
         ScreenHandler handler = getScreenHandler();
         if (handler == null) return false;
+        // 槽位集合在界面生命周期内不变，只算一次；配方书开关状态仍在上面每次检查。
+        if (handler == easytouch$cachedHandler) return easytouch$cachedHasPlayerSlots;
+        boolean hasPlayerSlots = false;
         PlayerInventory inventory = client.player.getInventory();
         for (Slot slot : handler.slots) {
             if (slot.inventory == inventory) {
                 int index = slot.getIndex();
-                if (index >= 9 && index < 36) return true;
+                if (index >= 9 && index < 36) {
+                    hasPlayerSlots = true;
+                    break;
+                }
             }
         }
-        return false;
+        easytouch$cachedHandler = handler;
+        easytouch$cachedHasPlayerSlots = hasPlayerSlots;
+        return hasPlayerSlots;
     }
 
     @Override
@@ -120,25 +135,34 @@ public abstract class HandledScreenMixin implements EasyScreenAccess {
 
     @Inject(method = "renderMain", at = @At("TAIL"))
     private void easytouch$renderSortButton(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (!easytouch$hasSortButton()) return;
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null) return;
-        TextRenderer font = client.textRenderer;
-        if (font == null) return;
+        try {
+            if (!easytouch$hasSortButton()) return;
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client == null) return;
+            TextRenderer font = client.textRenderer;
+            if (font == null) return;
 
-        int bx = easytouch$sortButtonX();
-        int by = easytouch$sortButtonY();
-        int w = TouchUi.SORT_W;
-        int h = TouchUi.BTN_H;
-        boolean hovered = mouseX >= bx && mouseX < bx + w && mouseY >= by && mouseY < by + h;
+            int bx = easytouch$sortButtonX();
+            int by = easytouch$sortButtonY();
+            int w = TouchUi.SORT_W;
+            int h = TouchUi.BTN_H;
+            boolean hovered = mouseX >= bx && mouseX < bx + w && mouseY >= by && mouseY < by + h;
 
-        context.fill(bx, by, bx + w, by + h, 0xFF0B0B0B);
-        context.fill(bx + 1, by + 1, bx + w - 1, by + h - 1, hovered ? 0xFF3C4043 : 0xFF28282A);
-        context.fill(bx + 1, by + 1, bx + w - 1, by + 2, hovered ? 0xFF5F6368 : 0xFF3C4043);
+            context.fill(bx, by, bx + w, by + h, 0xFF0B0B0B);
+            context.fill(bx + 1, by + 1, bx + w - 1, by + h - 1, hovered ? 0xFF3C4043 : 0xFF28282A);
+            context.fill(bx + 1, by + 1, bx + w - 1, by + 2, hovered ? 0xFF5F6368 : 0xFF3C4043);
 
-        int textWidth = font.getWidth(TouchUi.SORT_LABEL);
-        int textX = bx + (w - textWidth) / 2;
-        int textY = by + (h - font.fontHeight) / 2;
-        context.drawTextWithShadow(font, TouchUi.SORT_LABEL, textX, textY, 0xFFE3E3E3);
+            // 文本宽度只算一次（默认字体下「整理」宽度固定），不在每帧重复排版。
+            int textWidth = TouchUi.labelWidth(font);
+            int textX = bx + (w - textWidth) / 2;
+            int textY = by + (h - font.fontHeight) / 2;
+            context.drawTextWithShadow(font, TouchUi.SORT_LABEL, textX, textY, 0xFFE3E3E3);
+        } catch (Throwable t) {
+            // v1.3：按钮渲染异常绝不能拖垮整个 GUI 渲染；只记一次日志。
+            if (!easytouch$renderErrorLogged) {
+                easytouch$renderErrorLogged = true;
+                System.err.println("[easytouch] render sort button failed: " + t);
+            }
+        }
     }
 }

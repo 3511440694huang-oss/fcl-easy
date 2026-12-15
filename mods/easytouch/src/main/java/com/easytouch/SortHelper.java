@@ -13,9 +13,9 @@ import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -175,9 +175,13 @@ public final class SortHelper {
 
         // 快照：只按物品注册 ID 排序；稳定排序保证同类物品保持原顺序，
         // 这样交换时不会出现「同物品同组件互换」导致被合并的情况。
+        // v1.3：预取 Identifier 并按 namespace/path 比较，避免每次比较都 toString() 分配。
         List<ItemStack> original = new ArrayList<>(n);
+        List<Identifier> ids = new ArrayList<>(n);
         for (int index : indices) {
-            original.add(handler.getSlot(index).getStack().copy());
+            ItemStack stack = handler.getSlot(index).getStack().copy();
+            original.add(stack);
+            ids.add(stack.isEmpty() ? null : Registries.ITEM.getId(stack.getItem()));
         }
         List<Integer> nonEmpty = new ArrayList<>();
         List<Integer> empty = new ArrayList<>();
@@ -188,7 +192,12 @@ public final class SortHelper {
                 nonEmpty.add(i);
             }
         }
-        nonEmpty.sort(Comparator.comparing(id -> Registries.ITEM.getId(original.get(id).getItem()).toString()));
+        nonEmpty.sort((a, b) -> {
+            Identifier ia = ids.get(a);
+            Identifier ib = ids.get(b);
+            int cmp = ia.getNamespace().compareTo(ib.getNamespace());
+            return cmp != 0 ? cmp : ia.getPath().compareTo(ib.getPath());
+        });
         List<Integer> order = new ArrayList<>(n);
         order.addAll(nonEmpty);
         order.addAll(empty);

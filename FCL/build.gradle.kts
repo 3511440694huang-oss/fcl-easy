@@ -80,8 +80,8 @@ android {
         applicationId = "com.tungsten.fcl.easy"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1352
-        versionName = "1.3.5.2"
+        versionCode = 1353
+        versionName = "1.3.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

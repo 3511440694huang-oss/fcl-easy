@@ -25,7 +25,6 @@ import com.tungsten.fclcore.game.AssetObject;
 import com.tungsten.fclcore.game.Version;
 import com.tungsten.fclcore.task.FileDownloadTask;
 import com.tungsten.fclcore.task.Task;
-import com.tungsten.fclcore.util.CacheRepository;
 import com.tungsten.fclcore.util.Logging;
 import com.tungsten.fclcore.util.gson.JsonUtils;
 import com.tungsten.fclcore.util.io.FileUtils;
@@ -85,6 +84,12 @@ public final class GameAssetDownloadTask extends Task<Void> {
             throw new GameAssetIndexDownloadTask.GameAssetIndexMalformedException();
         }
 
+        // Easy 定制版 v1.13: 启动检查只做最低成本的完整性判断，避免每次异常退出后对
+        // 435MB 原版资源全量 SHA-1（真机实测约 4 秒）。资源对象是只读的，游戏/启动器
+        // 不会改写它们；真正会损坏的场景是下载或解压中断，此时长度必然与索引不符，
+        // 按长度重下即可（下载任务本身仍带 SHA-1 校验）。索引未给长度的条目保留 SHA-1 兜底。
+        long startNanos = System.nanoTime();
+        boolean hashFallback = false;
         int progress = 0;
         for (AssetObject assetObject : index.getObjects().values()) {
             if (isCancelled())
@@ -93,27 +98,41 @@ public final class GameAssetDownloadTask extends Task<Void> {
             Path file = dependencyManager.getGameRepository().getAssetObject(version.getId(), assetIndexInfo.getId(), assetObject);
             boolean download = !Files.isRegularFile(file);
             try {
-                if (!download && integrityCheck && !assetObject.validateChecksum(file, true))
-                    download = true;
+                if (!download && integrityCheck) {
+                    long expectedSize = assetObject.getSize();
+                    if (expectedSize > 0) {
+                        if (Files.size(file) != expectedSize)
+                            download = true;
+                    } else {
+                        hashFallback = true;
+                        if (!assetObject.validateChecksum(file, true))
+                            download = true;
+                    }
+                }
             } catch (IOException e) {
-                Logging.LOG.log(Level.WARNING, "Unable to calc hash value of file " + file, e);
+                // 读不到长度/哈希时按缺失处理：重新下载比带着坏文件启动安全。
+                download = true;
+                Logging.LOG.log(Level.WARNING, "Unable to verify asset " + file, e);
             }
             if (download) {
                 List<URL> urls = dependencyManager.getDownloadProvider().getAssetObjectCandidates(assetObject.getLocation());
 
                 FileDownloadTask task = new FileDownloadTask(urls, file.toFile(), new FileDownloadTask.IntegrityCheck("SHA-1", assetObject.getHash()));
                 task.setName(assetObject.getHash());
-                task.setCandidate(dependencyManager.getCacheRepository().getCommonDirectory()
-                        .resolve("assets").resolve("objects").resolve(assetObject.getLocation()));
-                task.setCacheRepository(dependencyManager.getCacheRepository());
-                task.setCaching(true);
+                // v1.13：首次补齐 445MB 资源时也不再复制进应用私有缓存（复制要额外写
+                // 一份 445MB 并长期占双份空间）。下载完整性仍由 IntegrityCheck 的 SHA-1 保证。
+                task.setCaching(false);
                 dependencies.add(task.withCounter("fcl.install.assets"));
-            } else {
-                dependencyManager.getCacheRepository().tryCacheFile(file, CacheRepository.SHA1, assetObject.getHash());
             }
+            // Easy 定制版 v1.13: 不再把原版资源复制到应用私有缓存（每个资源一次
+            // tryCacheFile，首次启动要额外拷贝 445MB 并长期占双份空间）。资源已经在
+            // 游戏目录里，缓存副本既不会被游戏读取，也不参与启动。
 
             updateProgress(++progress, index.getObjects().size());
         }
+        Logging.LOG.info("Assets check: " + index.getObjects().size() + " objects, "
+                + (System.nanoTime() - startNanos) / 1_000_000 + "ms, integrityCheck="
+                + integrityCheck + ", hashFallback=" + hashFallback);
 
         if (!dependencies.isEmpty()) {
             getProperties().put("total", dependencies.size());

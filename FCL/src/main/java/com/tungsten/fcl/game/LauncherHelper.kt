@@ -191,12 +191,24 @@ class LauncherHelper(
     private suspend fun launch0() {
         val repository = profile.repository
         val dependencyManager = profile.getDependency()
+        // v1.13 启动分段计时：fcl.log 里以 EasyPerf 开头，便于真机对比每次启动的耗时。
+        val perfStart = System.nanoTime()
+        var perfLast = perfStart
+        fun perfMark(label: String) {
+            val now = System.nanoTime()
+            LOG.info(
+                "EasyPerf $label: ${(now - perfLast) / 1_000_000}ms " +
+                    "(total ${(now - perfStart) / 1_000_000}ms)"
+            )
+            perfLast = now
+        }
 
         enterStage("launch.state.version")
         // 版本维护/解析较重，协程已在后台线程执行
         val versionRef = AtomicReference(
             MaintainTask.maintain(repository, repository.getResolvedVersion(selectedVersion))
         )
+        perfMark("version")
 
         enterStage("launch.state.mods")
         // 全量 mod 扫描一次，供 lwjgl3ify 补丁、modloader 与渲染器检查共用
@@ -207,14 +219,17 @@ class LauncherHelper(
         Lwjgl3ifyPatcher.patchIfNeeded(repository, selectedVersion, scannedMods, versionRef)
         val gameVersion = repository.getGameVersion(versionRef.get())
         val integrityCheck = repository.unmarkVersionLaunchedAbnormally(selectedVersion)
+        perfMark("mods")
 
         enterStage("launch.state.java")
         val javaVersion = checkGameState(versionRef.get())
         val version = LibFilter.filter(versionRef.get(), false)
+        perfMark("java")
 
         if (!setting.isNotCheckGame) {
             completeDependencies(dependencyManager, version, integrityCheck)
         }
+        perfMark("dependencies")
 
         unpackBuiltinJars()
 
@@ -224,12 +239,16 @@ class LauncherHelper(
 
         enterStage("launch.state.logging_in")
         val authInfo = logIn()
+        perfMark("login")
 
         enterStage("launch.state.waiting_launching")
         val fclBridge = prepareLaunch(repository, version, javaVersion, authInfo)
+        perfMark("prepare")
 
         runPreLaunchChecks(repository, fclBridge, scannedMods)
+        perfMark("checks")
         startGame(repository, version, fclBridge, javaVersion)
+        perfMark("startGame")
     }
 
     /** 补全游戏文件与整合包依赖，任务接入弹窗任务列表复用进度展示 */

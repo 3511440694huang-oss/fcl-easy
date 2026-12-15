@@ -24,12 +24,13 @@ import com.mio.util.getFileName
 import com.mio.util.getSystemDnsServerAddresses
 import com.tungsten.fcl.R
 import com.tungsten.fcl.databinding.ActivitySplashBinding
+import com.tungsten.fcl.easy.EasyBootstrap
+import com.tungsten.fcl.easy.EasyContract
 import com.tungsten.fcl.easy.EasyHomeActivity
 import com.tungsten.fcl.fragment.EulaFragment
 import com.tungsten.fcl.setting.ConfigHolder
 import com.tungsten.fcl.setting.Controllers
 import com.tungsten.fcl.util.LegalAgreement
-import com.tungsten.fcl.util.RuntimeUtils
 import com.tungsten.fclauncher.utils.FCLPath
 import com.tungsten.fclcore.util.Logging
 import com.tungsten.fcllibrary.component.FCLActivity
@@ -41,7 +42,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.nio.file.Paths
 import java.util.Locale
 import java.util.logging.Level
@@ -122,36 +122,81 @@ class SplashActivity : FCLActivity() {
     }
 
     private fun init() {
+        val perfStart = System.nanoTime()
         lifecycleScope.launch {
             async(Dispatchers.IO) {
                 FCLPath.loadPaths(this@SplashActivity)
                 Logging.start(Paths.get(FCLPath.LOG_DIR))
+                // v1.13: 一次性清掉 v1.12 及以前复制进应用私有缓存的原版资源/库副本。
+                // 这些副本游戏不读，只占约 500MB 空间；清完后启动器也不再往里复制。
+                cleanupLegacyCacheOnce()
                 initState()
+                Logging.LOG.info(
+                    "EasyPerf splash-init: ${(System.nanoTime() - perfStart) / 1_000_000}ms"
+                )
             }.await()
             // Easy 定制版：不再进入 FCL 的「运行库安装」页（它按 8 套运行库判断，而本项目只带
             // Java 21，全新安装会永远停在那一页）。运行库或预置文件缺失时直接进傻瓜首页，
             // 由 EasyHomeActivity 的 EasyBootstrap 全自动安装；这里只需完成 FCL 管理器初始化。
-            enterLauncher()
+            enterLauncher(perfStart)
         }
     }
 
-    fun enterLauncher() {
+    /**
+     * v1.13 一次性缓存清理。
+     *
+     * FCL 原版会把 assets/objects（约 445MB）和 libraries（约 80MB）复制到应用私有
+     * cache/fclauncher/cache 与 cache/fclauncher/libraries。游戏只读 /storage 下的
+     * 游戏目录，这些副本不参与启动；首次启动却要多拷贝 500MB 并长期占双份空间。
+     * v1.13 起不再写入，这里把旧版本留下的副本清掉一次。全部是 disposable cache，
+     * 清不掉（例如被占用）就保持标记为未完成，下次冷启动再试。
+     */
+    private fun cleanupLegacyCacheOnce() {
+        if (sharedPreferences.getBoolean("easy_cache_v9_cleaned", false)) return
+        try {
+            val root = File(FCLPath.CACHE_DIR)
+            val targets = listOf(File(root, "cache"), File(root, "libraries"))
+            var done = true
+            for (dir in targets) {
+                if (!dir.exists()) continue
+                if (!dir.deleteRecursively() && dir.exists()) done = false
+            }
+            if (done) {
+                sharedPreferences.edit { putBoolean("easy_cache_v9_cleaned", true) }
+            }
+            Logging.LOG.info("EasyPerf legacy cache cleanup: " + if (done) "done" else "retry next start")
+        } catch (e: Exception) {
+            Logging.LOG.log(Level.WARNING, "legacy cache cleanup failed", e)
+        }
+    }
+
+    fun enterLauncher(perfStart: Long = System.nanoTime()) {
         lifecycleScope.launch {
+            var presetReady = false
+            var homeIntent: Intent? = null
             withContext(Dispatchers.IO) {
                 RendererManager.init(this@SplashActivity)
                 JavaManager.init()
                 Controllers.init()
                 runCatching { ConfigHolder.init() }.exceptionOrNull()?.let {
-                    Logging.LOG.log(Level.WARNING, it.message)
+                    Logging.LOG.log(Level.WARNING, "ConfigHolder.init failed", it)
                 }
-                // 不再定期清空 app cache：FCL 的资产/库缓存（约 500MB）就在
-                // cache/fclauncher/cache 与 cache/fclauncher/libraries，清掉后下一次启动
-                // 要逐文件 SHA-1 重验并重新复制，纯属自伤。Android 在空间紧张时会自行回收 cache。
+                // v1.13：在 IO 线程顺便判定是否已就绪，把结果通过 Intent 交给首页，
+                // 首页 onCreate 就不必在主线程读 .easy_boot.json / 做 10 次 isFile。
+                presetReady = EasyBootstrap.isPresetDone()
+                // v1.13：整合包 intent 的拷贝也放到 IO，避免「打开方式」导入大文件时卡主线程。
+                homeIntent = handleModpack(
+                    Intent(this@SplashActivity, EasyHomeActivity::class.java)
+                        .putExtra(EasyContract.EXTRA_PRESET_READY, presetReady)
+                )
+                Logging.LOG.info(
+                    "EasyPerf splash-ready: ${(System.nanoTime() - perfStart) / 1_000_000}ms"
+                )
             }
             // Easy 定制版：启动后进入傻瓜首页，而不是 FCL 原本的版本列表主界面。
             // MainActivity 仍保留（指令页/启动流程内部还会用到它的部分能力），但不再作为入口。
             startActivity(
-                handleModpack(Intent(this@SplashActivity, EasyHomeActivity::class.java)),
+                homeIntent!!,
                 ActivityOptionsCompat.makeCustomAnimation(this@SplashActivity, 0, 0).toBundle()
             )
             finish()
@@ -235,25 +280,13 @@ class SplashActivity : FCLActivity() {
     }
 
     private fun initState() {
+        // v1.13：Easy 定制版不再进入 FCL「运行库安装」页，这里原先探测的
+        // lwjgl/cacio/java21/jna 结果只被那个页面使用，属于每次冷启动的无效 IO；
+        // 而且 RuntimeUtils.isLatest 的 Long.parseLong 遇到损坏的 version 文件会抛
+        // NumberFormatException（外层只 catch IOException），会直接崩启动器。
+        // 运行库是否完整现在由 EasyBootstrap.runtimeReady（带版本标记）负责。
+        // 这里只保留游戏联网所需的 resolv.conf。
         try {
-            lwjgl = RuntimeUtils.isLatest(
-                FCLPath.LWJGL_DIR + "/3.3.3",
-                "/assets/app_runtime/lwjgl/3.3.3"
-            ) && RuntimeUtils.isLatest(
-                FCLPath.LWJGL_DIR + "/3.4.1",
-                "/assets/app_runtime/lwjgl/3.4.1"
-            )
-            cacio = RuntimeUtils.isLatest(
-                FCLPath.CACIOCAVALLO_8_DIR, "/assets/app_runtime/caciocavallo"
-            )
-            cacio17 = RuntimeUtils.isLatest(
-                FCLPath.CACIOCAVALLO_17_DIR, "/assets/app_runtime/caciocavallo17"
-            )
-            // Easy 定制版：预置运行时只保留 Java 21（1.21.11 + Fabric 唯一需要的版本）。
-            // 其余三套 JRE 已在构建期从 assets 剔除，这里不再探测，否则每次启动都会
-            // 因为 java8/java17/java25 恒为 false 而被导向运行库安装页。
-            java21 = RuntimeUtils.isLatest(FCLPath.JAVA_21_PATH, "/assets/app_runtime/java/jre21")
-            jna = RuntimeUtils.isLatest(FCLPath.JNA_PATH, "/assets/app_runtime/jna")
             val resolvFile = File(FCLPath.JAVA_PATH, "resolv.conf")
             val servers = buildSet {
                 getSystemDnsServerAddresses()
@@ -281,8 +314,8 @@ class SplashActivity : FCLActivity() {
                 Logging.LOG.log(Level.WARNING, "Failed to create resolv.conf", it)
                 resolvFile.delete()
             }
-        } catch (e: IOException) {
-            e.printStackTrace()
+        } catch (e: Exception) {
+            Logging.LOG.log(Level.WARNING, "Failed to prepare resolv.conf", e)
         }
     }
 }

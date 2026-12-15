@@ -47,7 +47,12 @@ public class FCLPath {
     public static String DK_BACKGROUND_PATH;
     public static String LIVE_BACKGROUND_PATH;
 
+    /** v1.13：路径初始化幂等。每个 Activity 的 onCreate 都会调一次，Splash 的 IO 线程
+     *  还会再调一次；重复执行只会在主线程多做约 20 次目录 exists/mkdirs。 */
+    private static volatile boolean loaded = false;
+
     public static void loadPaths(Context context) {
+        if (loaded) return;
         NATIVE_LIB_DIR = context.getApplicationInfo().nativeLibraryDir;
 
         LOG_DIR = Environment.getExternalStorageDirectory().getAbsolutePath() + "/FCL/log";
@@ -106,6 +111,7 @@ public class FCLPath {
         init(SHARE_DIR);
         init(PRIVATE_COMMON_DIR);
         init(SHARED_COMMON_DIR);
+        loaded = true;
     }
 
     private static void init(String path) {

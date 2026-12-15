@@ -1,0 +1,11 @@
+{
+  "required": false,
+  "package": "com.easyboost.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "HudRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

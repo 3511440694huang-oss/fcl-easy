@@ -19,6 +19,8 @@ package com.tungsten.fcl.setting;
 
 import android.os.Build;
 import android.os.FileObserver;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -34,6 +36,8 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.logging.Level;
 
@@ -45,9 +49,15 @@ public class GameOption {
 
     private final String optionPath;
     // 键值对按实例隔离：不同游戏目录（版本隔离）的 options.txt 互不污染
-    private final HashMap<String, String> parameterMap = new HashMap<>();
+    private final LinkedHashMap<String, String> parameterMap = new LinkedHashMap<>();
     private static final ArrayList<WeakReference<GameOptionListener>> optionListeners = new ArrayList<>();
     private FileObserver fileObserver;
+    /** v1.13：上一次完整读入/写出的 options.txt 文本，内容未变时 save() 直接跳过。 */
+    private String lastLoadedContent;
+    /** 读到了游戏写文件的中间态（半行/空文件）时，稍后重试，最多 5 次。 */
+    private int retryCount;
+    private boolean hasLoaded;
+    private final Handler retryHandler = new Handler(Looper.getMainLooper());
 
     public GameOption(String gameDir) {
         this.optionPath = gameDir + "/options.txt";
@@ -69,42 +79,68 @@ public class GameOption {
                 }
             }
 
-            parameterMap.clear();
-
+            // v1.13：先解析到局部 LinkedHashMap，再决定是否替换。游戏写 options.txt 时
+            // FileObserver 可能读到半行（日志里的 toggleAt/k）或刚截断的空文件；这时
+            // 必须保留旧 map 并稍后重试，绝不能把缺键的半份数据固化，否则后续 save()
+            // 会把缺失的设置项永久写回。
+            LinkedHashMap<String, String> parsed = new LinkedHashMap<>();
+            boolean incomplete = false;
             try (BufferedReader reader = new BufferedReader(new FileReader(optionFile))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     int firstColonIndex = line.indexOf(':');
                     if (firstColonIndex < 0) {
-                        // 游戏仍在写 options.txt 时 FileObserver 可能读到半行（如 toggleA）。
-                        // 只跳过这一行，不能因此清空已经读到的其它选项。
-                        Logging.LOG.log(Level.INFO, "No colon on line \"" + line + "\", skipping");
+                        if (!line.trim().isEmpty()) {
+                            Logging.LOG.log(Level.FINE, "No colon on line \"" + line + "\", retry later");
+                            incomplete = true;
+                        }
                         continue;
                     }
-                    parameterMap.put(line.substring(0, firstColonIndex), line.substring(firstColonIndex + 1));
+                    parsed.put(line.substring(0, firstColonIndex), line.substring(firstColonIndex + 1));
                 }
             } catch (IOException e) {
                 Logging.LOG.log(Level.WARNING, "Could not load options.txt", e);
+                incomplete = true;
             }
+            if (incomplete || (parsed.isEmpty() && hasLoaded && !parameterMap.isEmpty())) {
+                // 保留旧数据，延迟重试（最多 5 次，避免内容真的损坏时无限重试）
+                if (retryCount < 5) {
+                    retryCount++;
+                    retryHandler.postDelayed(() -> load(path), 200L);
+                }
+                return;
+            }
+            retryCount = 0;
+            hasLoaded = true;
+            parameterMap.clear();
+            parameterMap.putAll(parsed);
+            lastLoadedContent = serialize(parameterMap);
         }
     }
 
-    public void set(String key, String value) {
+    private static String serialize(HashMap<String, String> map) {
+        StringBuilder result = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : map.entrySet())
+            result.append(e.getKey()).append(':').append(e.getValue()).append('\n');
+        return result.toString();
+    }
+
+    public synchronized void set(String key, String value) {
         parameterMap.put(key, value);
     }
 
     /** Set an array of String, instead of a simple value. Not supported on all options */
-    public void set(String key, List<String> values) {
+    public synchronized void set(String key, List<String> values) {
         parameterMap.put(key, values.toString());
     }
 
     @Nullable
-    public String get(String key) {
+    public synchronized String get(String key) {
         return parameterMap.get(key);
     }
 
     /** @return A list of values from an array stored as a string */
-    public List<String> getAsList(String key) {
+    public synchronized List<String> getAsList(String key) {
         String value = get(key);
 
         // Fallback if the value doesn't exist
@@ -120,25 +156,33 @@ public class GameOption {
 
     public void save() {
         synchronized(this) {
-            StringBuilder result = new StringBuilder();
-            for(String key : parameterMap.keySet())
-                result.append(key)
-                        .append(':')
-                        .append(parameterMap.get(key))
-                        .append('\n');
-
+            String content = serialize(parameterMap);
+            File optionFile = new File(optionPath);
+            // v1.13：内容与上次完整读写一致就不落盘（LauncherHelper 每次启动会 new 一个
+            // GameOption 再 save，内容是重复的）。
+            if (content.equals(lastLoadedContent) && optionFile.isFile()) {
+                return;
+            }
             try {
                 if (fileObserver != null) {
                     fileObserver.stopWatching();
                 }
-                File optionFile = new File(optionPath);
                 File temporary = new File(optionFile.getParentFile(), optionFile.getName() + ".tmp");
                 try {
-                    FileUtils.writeText(temporary, result.toString());
+                    FileUtils.writeText(temporary, content);
                     if (!temporary.renameTo(optionFile)) {
-                        FileUtils.writeText(optionFile, result.toString());
+                        // 个别 FUSE 上 renameTo 失败：先留一份 .bak 再覆盖写，避免半写丢配置。
+                        try {
+                            if (optionFile.isFile()) {
+                                File bak = new File(optionFile.getParentFile(), optionFile.getName() + ".bak");
+                                FileUtils.copyFile(optionFile, bak);
+                            }
+                        } catch (IOException ignored) {
+                        }
+                        FileUtils.writeText(optionFile, content);
                         temporary.delete();
                     }
+                    lastLoadedContent = content;
                 } catch (IOException e) {
                     temporary.delete();
                     throw e;
@@ -202,11 +246,22 @@ public class GameOption {
 
     /** Notify the option listeners */
     public void notifyListeners() {
-        // 快照遍历，避免与注册/注销并发修改
-        for (WeakReference<GameOptionListener> optionListener : new ArrayList<>(optionListeners)) {
-            if(optionListener.get() == null) continue;
-
-            optionListener.get().onOptionChanged(false);
+        // 快照遍历，避免与注册/注销并发修改；顺手清掉已被 GC 的弱引用
+        ArrayList<GameOptionListener> snapshot = new ArrayList<>();
+        synchronized (optionListeners) {
+            Iterator<WeakReference<GameOptionListener>> it = optionListeners.iterator();
+            while (it.hasNext()) {
+                WeakReference<GameOptionListener> ref = it.next();
+                GameOptionListener listener = ref.get();
+                if (listener == null) {
+                    it.remove();
+                } else {
+                    snapshot.add(listener);
+                }
+            }
+        }
+        for (GameOptionListener listener : snapshot) {
+            listener.onOptionChanged(false);
         }
     }
 

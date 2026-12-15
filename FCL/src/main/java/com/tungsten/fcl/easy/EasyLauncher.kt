@@ -4,6 +4,7 @@ import android.app.Activity
 import android.util.Log
 import android.widget.Toast
 import com.tungsten.fcl.setting.Accounts
+import com.tungsten.fcl.setting.ConfigHolder
 import com.tungsten.fcl.setting.Profiles
 import com.tungsten.fcl.ui.version.Versions
 
@@ -23,6 +24,11 @@ object EasyLauncher {
      * @return null 表示可以启动；否则返回一句中文原因
      */
     fun preflight(): String? {
+        // v1.13：配置没初始化时给出明确可操作的提示；以前只会落到下面 Profiles 的
+        // catch 分支里反复显示「还没准备好」，用户不知道为什么、也不知道怎么办。
+        if (!ConfigHolder.isInit()) {
+            return "启动器配置没准备好，请彻底关闭应用后重新打开；还不行的话把 FCL/log/fcl.log 发给群主"
+        }
         if (!EasyPaths.instanceDir.isDirectory) {
             return "游戏文件还没准备好，请返回首页等它准备完"
         }

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "easyboost",
+  "version": "${version}",
+  "name": "EasyBoost",
+  "description": "FCL-Easy 专用补丁：在不改画面与玩法的前提下，去掉随包模组在界面打开时的无效每帧计算（首版：Xaero 小地图在有 GUI 遮挡时不再渲染）。",
+  "authors": [
+    "FCL-Easy"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "mixins": [
+    "easyboost.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21"
+  }
+}

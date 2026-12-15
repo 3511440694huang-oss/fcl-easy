@@ -16,8 +16,11 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipInputStream
 
 /**
@@ -127,12 +130,49 @@ object EasyBootstrap {
      * 而我们是按目录实打实装出来的，直接看磁盘更可靠，也不受 assets 变更影响。
      */
     private fun runtimeReady(): Boolean {
-        return hasFile(FCLPath.JAVA_21_PATH, "version") &&
+        val filesOk = hasFile(FCLPath.JAVA_21_PATH, "version") &&
                 lwjglReady("3.3.3") &&
                 lwjglReady("3.4.1") &&
                 caciocavallo8Ready() &&
                 caciocavallo17Ready() &&
                 jnaReady()
+        if (!filesOk) return false
+        val onDisk = readRuntimeVersion()
+        if (onDisk >= EasyContract.RUNTIME_VERSION) return true
+        if (onDisk == 0) {
+            // 从 v1.12 及更早版本升级：那时只有文件检查没有版本标记，文件齐全就直接迁移。
+            writeRuntimeVersion(EasyContract.RUNTIME_VERSION)
+            return true
+        }
+        // 标记存在但版本落后：APK 带了新的运行环境，必须重装。
+        return false
+    }
+
+    private fun runtimeVersionFile(): File = File(FCLPath.FILES_DIR, ".easy_runtime.json")
+
+    private fun readRuntimeVersion(): Int {
+        return try {
+            val f = runtimeVersionFile()
+            if (!f.isFile) return 0
+            JsonParser.parseString(f.readText()).asJsonObject.get("version")?.asInt ?: 0
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    private fun writeRuntimeVersion(version: Int) {
+        try {
+            val f = runtimeVersionFile()
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText("{\"version\":$version}")
+            if (f.exists()) f.delete()
+            if (!tmp.renameTo(f)) {
+                f.writeText("{\"version\":$version}")
+                tmp.delete()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "写运行环境版本标记失败", e)
+        }
     }
 
     private fun hasFile(dir: String, name: String) = File(dir, name).isFile
@@ -171,6 +211,12 @@ object EasyBootstrap {
     @Synchronized
     fun run(context: Context, onProgress: (Int, String) -> Unit): Boolean {
         try {
+            // v1.13：每次 run 都从 0 开始。上次失败在 80% 时 lastProgress 仍是 80，
+            // 重试时 extractPreset 的「只前进」判断会让新 UI 一直停在 0% 像是卡死。
+            lastProgress = 0
+            lastMessage = "正在准备"
+            lastDetail = null
+            onProgress(0, lastMessage)
             // ---------- 1. 运行环境 ----------
             if (!runtimeReady()) {
                 lastPhase = Phase.INSTALLING_RUNTIME
@@ -178,6 +224,7 @@ object EasyBootstrap {
                     lastPhase = Phase.FAILED
                     return false
                 }
+                writeRuntimeVersion(EasyContract.RUNTIME_VERSION)
                 // Splash 启动时 JavaManager 已初始化过一次，但那时运行库可能尚未解压；
                 // 安装完成后在主线重新扫描一次，确保 jre21 进入 javaList，否则点开始游戏找不到 Java。
                 runOnMain { JavaManager.init() }
@@ -213,7 +260,10 @@ object EasyBootstrap {
                 return false
             }
 
-            writeMarker()
+            if (!writeMarker()) {
+                // 标记写失败不阻断启动，但下次启动会重新走一遍准备页；至少要让日志有据可查。
+                Log.w(TAG, "自举标记写入失败，下次启动将重新校验预置包")
+            }
             lastPhase = Phase.DONE
             lastProgress = 100
             lastMessage = "准备完成"
@@ -241,7 +291,6 @@ object EasyBootstrap {
     private fun installRuntimes(context: Context, onProgress: (Int, String) -> Unit): Boolean {
         class Step(val label: String, val skip: Boolean, val action: () -> Unit)
 
-        val slice = P_RUNTIME_END / 5
         val steps = listOf(
             Step("游戏运行环境", hasFile(FCLPath.JAVA_21_PATH, "version")) {
                 RuntimeUtils.installJava(context, FCLPath.JAVA_21_PATH, "app_runtime/java/jre21", null)
@@ -260,21 +309,53 @@ object EasyBootstrap {
             }
         )
 
-        steps.forEachIndexed { i, step ->
-            if (!step.skip) {
-                lastMessage = "正在准备${step.label}"
-                onProgress(i * slice, lastMessage)
-                try {
-                    step.action()
-                    Log.i(TAG, "${step.label} 安装完成")
-                } catch (e: Throwable) {
-                    Log.e(TAG, "${step.label} 安装失败", e)
-                    lastDetail = "${step.label}安装失败：${e.message ?: e.javaClass.simpleName}"
-                    return false
+        val pending = steps.filter { !it.skip }
+        if (pending.isEmpty()) {
+            onProgress(P_RUNTIME_END, "运行环境已就绪")
+            return true
+        }
+
+        // v1.13：五套运行环境互相独立，串行解压要等最慢的 Java 跑完才开始解 LWJGL/JNA。
+        // 用 2 个线程重叠「大 Java 解压 + 小运行库解压」，首启壁钟时间明显缩短；
+        // 进度按完成步数推进（UI 侧已做单调保护），不会出现百分比倒退。
+        lastMessage = "正在准备运行环境"
+        onProgress(0, lastMessage)
+        val total = pending.size
+        val done = AtomicInteger(0)
+        val errors = ConcurrentLinkedQueue<String>()
+        val pool = Executors.newFixedThreadPool(2) { r ->
+            Thread(r, "EasyRuntime").apply { isDaemon = true }
+        }
+        try {
+            val futures = pending.map { step ->
+                pool.submit {
+                    try {
+                        step.action()
+                        Log.i(TAG, "${step.label} 安装完成")
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "${step.label} 安装失败", t)
+                        errors.add("${step.label}安装失败：${t.message ?: t.javaClass.simpleName}")
+                        return@submit
+                    }
+                    val n = done.incrementAndGet()
+                    val pct = P_RUNTIME_END * n / total
+                    lastMessage = "正在准备运行环境（$n/$total）"
+                    onProgress(pct, lastMessage)
                 }
             }
-            onProgress((i + 1) * slice, "正在准备${step.label}")
+            futures.forEach { it.get() }
+        } catch (t: Throwable) {
+            Log.e(TAG, "运行环境安装线程异常", t)
+            errors.add("运行环境安装中断：${t.message ?: t.javaClass.simpleName}")
+        } finally {
+            pool.shutdownNow()
         }
+        if (errors.isNotEmpty()) {
+            lastDetail = errors.peek()
+            return false
+        }
+        lastMessage = "运行环境已就绪"
+        onProgress(P_RUNTIME_END, lastMessage)
         return true
     }
 
@@ -301,6 +382,17 @@ object EasyBootstrap {
         }
 
         val gameCanonical = gameDir.canonicalPath + File.separator
+        // v1.13：预置包清单里记录「被语言/依赖精简前的 jar 大小」。升级时只有本地 jar
+        // 仍等于这个旧大小（未被用户更新）或明显截断时才替换，避免覆盖用户自己升级的 mod。
+        val sourceSizes: Map<String, Long> = try {
+            context.assets.open("easy/preset-manifest.json").bufferedReader(Charsets.UTF_8).use { reader ->
+                val obj = JsonParser.parseReader(reader).asJsonObject
+                obj.getAsJsonObject("sourceSizes")?.entrySet()?.associate { it.key to it.value.asLong } ?: emptyMap()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取预置包 sourceSizes 失败，按缺省规则修复", e)
+            emptyMap()
+        }
         val span = P_PRESET_END - P_RUNTIME_END
         var index = 0
         var written = 0
@@ -327,7 +419,7 @@ object EasyBootstrap {
                         // 的话，用户的配置、存档、mod 一律原样保留，预置包只补空缺。
                         // 例外：libraries/versions 下不可变的 jar/json 如果长度与压缩包不一致，
                         // 说明上次解压被系统杀掉，留下截断文件；必须重解，否则永远修不回来。
-                        val needsWrite = !target.isFile || shouldRepairImmutableFile(target, entry)
+                        val needsWrite = !target.isFile || shouldRepairImmutableFile(target, entry, sourceSizes)
                         if (needsWrite) {
                             // 先写 .part 再原子改名：解压中断只会留下 .part，
                             // 不会留下被当成「已存在」的截断最终文件。
@@ -432,6 +524,28 @@ object EasyBootstrap {
         }
         if (previousVersion < 8) {
             applyPerformanceDefaultsV8()
+        }
+        if (previousVersion < 9) {
+            applyPerformanceDefaultsV9()
+        }
+    }
+
+    /** v9：v1.13 的补刀项，只关闭启动期无用的联网检查/更新暂存。 */
+    private fun applyPerformanceDefaultsV9() {
+        // Iris 在 1.21.11 没有更新索引，但仍会起一个更新检查任务并打印日志；直接关掉。
+        replaceInInstanceFile(
+            "config/iris.properties",
+            listOf("disableUpdateMessage=false" to "disableUpdateMessage=true"),
+            "已关闭 Iris 更新提示"
+        )
+        // Veinminer 的更新暂存目录可能被旧版再次回填，升级时再清一次。
+        try {
+            val updateDir = File(EasyPaths.instanceDir, "config/Veinminer/update")
+            if (updateDir.isDirectory && updateDir.deleteRecursively()) {
+                Log.i(TAG, "v9 默认：已清理 Veinminer 更新暂存目录")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "清理 Veinminer update 目录失败", e)
         }
     }
 
@@ -566,6 +680,12 @@ object EasyBootstrap {
                 if (f.delete()) Log.i(TAG, "已移除旧版触屏助手：${f.name}")
             }
         }
+        // v1.13：EasyBoost 也只保留当前随包版本
+        mods.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.startsWith("easyboost-") && f.name != EasyContract.EASY_BOOST_JAR) {
+                if (f.delete()) Log.i(TAG, "已移除旧版 EasyBoost：${f.name}")
+            }
+        }
         // Veinminer 客户端附庸任何版本都不要：它只认键盘热键，没有键盘时会让连锁挖矿整体失效
         mods.listFiles()?.forEach { f ->
             if (f.isFile && f.name.startsWith("veinminer-client-")) {
@@ -578,13 +698,27 @@ object EasyBootstrap {
      * 只修复预置包里「不可变」的游戏文件；config/options 等用户可编辑文件长度变化是正常的，
      * 不能按 zip 里的长度覆盖。jar 与版本 json 被截断则一定是坏文件。
      */
-    private fun shouldRepairImmutableFile(target: File, entry: java.util.zip.ZipEntry): Boolean {
+    private fun shouldRepairImmutableFile(
+        target: File,
+        entry: java.util.zip.ZipEntry,
+        sourceSizes: Map<String, Long> = emptyMap()
+    ): Boolean {
         if (entry.size < 0 || target.length() == entry.size) return false
         val name = entry.name.replace('\\', '/')
+        // 实例 mods 目录：用户可以通过 App 更新/替换 mod，不能因为预置包长度不同就覆盖。
+        // - 清单记录了改造前大小（sourceSizes）的：本地仍是旧版才替换（另含截断修复）；
+        // - 没有记录的：只在文件明显小于预置条目（截断）时修复，其余保留用户版本。
+        if (name.startsWith("versions/") && name.contains("/mods/")) {
+            val originalSize = sourceSizes[name]
+            if (originalSize != null && originalSize > 0) {
+                return target.length() == originalSize || target.length() < entry.size
+            }
+            return target.length() < entry.size
+        }
         return name.startsWith("libraries/") ||
                 (name.startsWith("versions/") &&
                         (name.endsWith(".jar") || name.endsWith(".json") ||
-                                name.contains("/mods/") || name.contains("/.fabric/")))
+                                name.contains("/.fabric/")))
     }
 
     /**
@@ -728,15 +862,29 @@ object EasyBootstrap {
         return result as T
     }
 
-    private fun writeMarker() {
-        try {
+    private fun writeMarker(): Boolean {
+        return try {
             val marker = Marker(
                 presetVersion = EasyContract.PRESET_VERSION,
                 extractedAt = System.currentTimeMillis()
             )
-            EasyPaths.markerFile.writeText(gson.toJson(marker))
+            val json = gson.toJson(marker)
+            val target = EasyPaths.markerFile
+            val tmp = File(target.parentFile, target.name + ".tmp")
+            // v1.13：先写 .tmp 再原子改名，避免中断留下半截 JSON。
+            tmp.writeText(json)
+            if (target.exists()) target.delete()
+            if (tmp.renameTo(target)) {
+                true
+            } else {
+                // 个别 FUSE 实现 renameTo 失败：退化为覆盖写，但仍以最终可读为准。
+                target.writeText(json)
+                tmp.delete()
+                true
+            }
         } catch (e: Exception) {
             Log.w(TAG, "写自举标记失败", e)
+            false
         }
     }
 }

@@ -47,11 +47,23 @@ public class RuntimeUtils {
             if (stream == null) {
                 return true;
             }
-            long version = Long.parseLong(IOUtils.readFullyAsString(stream).trim());
+            // v1.13：损坏/半截的 version 文件不能再抛 NumberFormatException 把启动器带崩；
+            // 视为「不是最新」，交给安装流程重装。
+            long version;
+            try {
+                version = Long.parseLong(IOUtils.readFullyAsString(stream).trim());
+            } catch (NumberFormatException e) {
+                return false;
+            }
             File targetFile = new File(targetDir + "/version");
             if (!targetFile.exists()) return false;
             String installedVersion = FileUtils.readText(targetFile).trim();
-            return !installedVersion.isEmpty() && Long.parseLong(installedVersion) == version;
+            if (installedVersion.isEmpty()) return false;
+            try {
+                return Long.parseLong(installedVersion) == version;
+            } catch (NumberFormatException e) {
+                return false;
+            }
         }
     }
 

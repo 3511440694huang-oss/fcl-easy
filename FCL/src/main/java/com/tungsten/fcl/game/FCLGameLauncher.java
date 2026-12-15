@@ -73,7 +73,19 @@ public final class FCLGameLauncher extends DefaultLauncher {
         }
         File splashFile = new File(configFolder, "splash.properties");
         try {
-            FileUtils.writeText(splashFile, "enabled=false");
+            // v1.13：值没变就不写，减少每次启动的 FUSE 小文件写。
+            String splashContent = "enabled=false";
+            boolean needWrite = !splashFile.isFile();
+            if (!needWrite) {
+                try {
+                    needWrite = !splashContent.equals(FileUtils.readText(splashFile).trim());
+                } catch (IOException ignored) {
+                    needWrite = true;
+                }
+            }
+            if (needWrite) {
+                FileUtils.writeText(splashFile, splashContent);
+            }
         } catch (IOException e) {
             Logging.LOG.log(Level.WARNING, "Unable to disable forge animation", e);
         }

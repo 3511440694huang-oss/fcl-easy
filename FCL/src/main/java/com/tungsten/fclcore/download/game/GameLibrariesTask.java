@@ -134,9 +134,11 @@ public final class GameLibrariesTask extends Task<Void> {
             }
             if (shouldDownloadLibrary(gameRepository, version, library, integrityCheck) && (library.hasDownloadURL() || !"optifine".equals(library.getGroupId()))) {
                 dependencies.add(new LibraryDownloadTask(dependencyManager, file.toPath(), library));
-            } else {
-                dependencyManager.getCacheRepository().tryCacheLibrary(library, file.toPath());
             }
+            // Easy 定制版 v1.13: 不再把库 jar 复制进应用私有缓存（首次启动要校验/拷贝
+            // 约 80MB，之后每次还要计入缓存索引）。库文件就在游戏目录里，启动直接使用。
+            // 缓存副本只有在「游戏文件损坏且要离线修复」时才有用，而这条路径现在由
+            // 预置包/在线补全负责，保留副本的收益远小于首启成本与双份空间。
         }
     }
 

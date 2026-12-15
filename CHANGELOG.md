@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.3.5.3] - 2026-12-15
+
+### 中文
+
+#### ⚡ 性能
+
+1. **删除冗余缓存拷贝**：启动器不再把原版资源（445MB）和库（78MB）复制进应用私有 `cache/fclauncher/cache`；首次下载资源也不再写入缓存，升级首启一次性清掉旧缓存。首次启动最多少写约 500MB，长期少占约 500MB 空间。
+2. **异常完整性校验改按长度**：`GameAssetDownloadTask` 在异常退出校验时按 `assets/indexes/*.json` 的 `size` 比对（实测 4593 项约 13ms），不再对 435MB 资源做全量 SHA-1（实测约 3.1s）；索引未给长度的条目才回退 SHA-1。
+3. **首次运行环境并行解压**：Java 21 与 LWJGL/Caciocavallo/JNA 用 2 线程重叠解压；进度按完成步数单调推进。
+4. **随包 mod 精简**：15 个 jar 移除 466 个非 `en_us`/`zh_cn` 语言文件（原始 5.53MB）；Tom's Storage 与 BetterF3 移除被顶层 `cloth-config 21.11.169` 覆盖的内嵌 21.11.151/153（各省约 1.15MB、625 个类）；Iris 以 `disableUpdateMessage=true` 关闭启动期无超时 GitHub 更新请求。
+5. **EasyTouch 1.3.0**：缓存「整理」按钮的槽位判定与文字宽度、排序比较改用预取 `Identifier` 不再 `toString()` 分配、整理/渲染异常兜底；新增 **EasyBoost 1.0.0**：背包/REI/暂停等界面遮挡时跳过 Xaero 小地图 HUD 的每帧预处理，聊天界面、Xaero 自有界面与 `hide_minimap_under_screen=false` 时不跳过。
+
+#### 🛠 稳定性
+
+1. **运行库版本标记**：`EasyBootstrap` 按 `RUNTIME_VERSION` 标记判断是否重装；没有标记的旧版按文件完整性迁移，不再出现“APK 带了新运行库却永远不更新”。
+2. **标记原子写**：`.easy_boot.json` 与运行库标记先写 `.tmp` 再改名；进度每次 run 从 0 开始，失败重试不再停在 0%。
+3. **`GameOption` 半写保护**：读到游戏正在写的半行/空文件时保留旧 map，200ms 后重试（最多 5 次）；读写加同步；内容未变不落盘；rename 失败时先备份 `.bak`。
+4. **启动路径**：`FCLPath.loadPaths` 幂等；Splash 去掉只被运行库页使用的探测，并捕获损坏 `version` 文件解析异常；就绪判定移到 IO 线程经 Intent 传给首页；`ConfigHolder.init` 失败/起名失败不再无限弹窗，给出可操作提示。
+5. **升级不覆盖用户 mod**：预置清单记录被改造 jar 的旧大小，升级时只在本地仍是旧版或明显截断时替换；未记录的 mod 只在截断时修复。
+
+### English
+
+Performance and stability changes: removed redundant asset/library cache copies (up to ~500MB) and cache writes during first-time asset downloads; abnormal-exit asset verification now checks index sizes (~13ms) instead of hashing 435MB (~3.1s); parallel first-run runtime extraction; runtime version marker and atomic markers; GameOption partial-write protection and no-op saves; Splash dead probes removed; ready state passed via Intent; preset-based mod language pruning (466 files) and nested duplicate cloth-config removal; Iris update check disabled; EasyTouch 1.3.0 and new EasyBoost 1.0.0 (skip occluded Xaero HUD rendering under GUI screens). BetterF3 and Iris are retained.
+
+
 ## [1.3.5.2] - 2026-12-12
 
 ### 中文

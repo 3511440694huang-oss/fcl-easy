@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
 import com.tungsten.fcl.R
 import com.tungsten.fcl.setting.Accounts
+import com.tungsten.fcl.setting.ConfigHolder
 import com.tungsten.fcllibrary.component.FCLActivity
 import com.tungsten.fcllibrary.component.dialog.EditDialog
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,9 @@ class EasyHomeActivity : FCLActivity() {
     /** 是否处于前台（点开始游戏后 FCL 会自己拉起新界面，本页随即 onPause） */
     private var paused = false
 
+    /** 起名流程连续失败次数：避免配置没准备好时无限弹窗 */
+    private var nameFailures = 0
+
     // ---------- 状态 A 的控件 ----------
     private var bootTitle: TextView? = null
     private var bootBar: ProgressBar? = null
@@ -80,7 +84,14 @@ class EasyHomeActivity : FCLActivity() {
         })
 
         applyRotation()
-        if (EasyBootstrap.isPresetDone()) {
+        // v1.13：Splash 已在 IO 线程算好就绪状态，这里直接用；没有 extra（极少数直接起
+        // 本 Activity 的情况）才回退到磁盘判断，避免冷启动主线程读盘。
+        val ready = if (intent.hasExtra(EasyContract.EXTRA_PRESET_READY)) {
+            intent.getBooleanExtra(EasyContract.EXTRA_PRESET_READY, false)
+        } else {
+            EasyBootstrap.isPresetDone()
+        }
+        if (ready) {
             // 已经准备过：直接给首页，不再让用户看进度条
             afterReady()
         } else {
@@ -142,9 +153,13 @@ class EasyHomeActivity : FCLActivity() {
             val ok = EasyBootstrap.run(applicationContext) { percent, message ->
                 lifecycleScope.launch(Dispatchers.Main) {
                     if (!booting) return@launch
-                    bootBar?.progress = percent
-                    bootPercent?.text = "$percent%"
-                    bootMessage?.text = message
+                    // v1.13：运行环境并行安装时进度回调可能乱序到达，只允许前进不允许倒退
+                    val current = bootBar?.progress ?: 0
+                    if (percent >= current) {
+                        bootBar?.progress = percent
+                        bootPercent?.text = "$percent%"
+                        bootMessage?.text = message
+                    }
                 }
             }
 
@@ -196,8 +211,8 @@ class EasyHomeActivity : FCLActivity() {
             prefs.edit().putInt("rotate_mode", next).apply()
             applyRotation()
         }
-
-        refreshStatus()
+        // v1.13：刷新统一交给 onResume（onCreate 后系统必调一次 onResume），
+        // 避免刚进首页时并发跑两遍目录统计。
     }
 
     /** 刷底部状态行：游戏版本 + 已装内容数 */
@@ -300,11 +315,21 @@ class EasyHomeActivity : FCLActivity() {
                 return@EditDialog
             }
             if (EasyBootstrap.createOfflineAccount(name)) {
+                nameFailures = 0
                 getSharedPreferences(EasyContract.PREFS, MODE_PRIVATE)
                     .edit().putBoolean("name_asked", true).apply()
                 refreshStatus()
                 Toast.makeText(this, "名字设好了：$name", Toast.LENGTH_SHORT).show()
+            } else if (!ConfigHolder.isInit() || nameFailures >= 3) {
+                // v1.13：配置未初始化/连续失败时不再无限递归弹窗，直接给出可操作提示。
+                nameFailures = 0
+                Toast.makeText(
+                    this,
+                    "保存名字失败，请彻底关闭应用后重新打开；还不行请把 FCL/log/fcl.log 发给群主",
+                    Toast.LENGTH_LONG
+                ).show()
             } else {
+                nameFailures++
                 askName()
             }
         }

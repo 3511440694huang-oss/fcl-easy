@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.5.4] - 2026-12-16
+
+### 中文
+
+#### ✨ 新功能
+
+1. **随包新增田园生活模组 Farmer's Delight（农夫乐事）**：加入 Farmer's Delight Refabricated `1.21.11-3.6.16`（Modrinth 项目 `farmers-delight-refabricated`，Fabric，仅依赖 Fabric API）。新增卷心菜、洋葱、番茄、稻米四种作物与野生变种，厨锅、砧板、煎锅、炉灶、橱柜等方块，沃土（Rich Soil，有机肥料放置后自然转化）与大量料理；全部为右键/界面交互，不依赖键盘，触屏与鼠标均可使用，模组自带 REI 配方展示。预置包与客户端实例加入 `FarmersDelight-1.21.11-3.6.16+refabricated.jar`，服务端 `mods/` 同步加入；客户端 31 个 mod、服务端 8 个 mod，预置包 288 文件；FD 语言文件仅保留 `en_us`/`zh_cn`（再精简 42 个）；`PRESET_VERSION=10`；Android `versionName`/`versionCode` 升至 `1.3.5.4` / `1354`。
+
+### English
+
+#### ✨ New Features
+
+1. **Farmer's Delight added to the preset**: bundled Farmer's Delight Refabricated `1.21.11-3.6.16` (Modrinth project `farmers-delight-refabricated`, Fabric, requires only Fabric API). Adds cabbage, onion, tomato and rice crops with wild variants, the cooking pot, cutting board, skillet, stove and cabinets, rich soil and a large set of dishes; every interaction is right-click/GUI based, needs no keyboard and works with touch and mouse; the mod ships its own REI recipe display. The client preset and server `mods/` both gain `FarmersDelight-1.21.11-3.6.16+refabricated.jar`; client mods are now 31 and server mods 8, the preset has 288 files, FD language files keep only `en_us`/`zh_cn` (42 more removed), `PRESET_VERSION=10`, and `versionName`/`versionCode` are `1.3.5.4` / `1354`.
+
+
 ## [1.3.5.3] - 2026-12-15
 
 ### 中文

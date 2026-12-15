@@ -12,7 +12,7 @@ object EasyContract {
     const val TARGET_VERSION = "fabric-loader-0.20.1-1.21.11"
 
     /** 对外发行版号（文件名/README/关于里使用；与 Android versionName 分开维护） */
-    const val EASY_RELEASE = "v1.13"
+    const val EASY_RELEASE = "v1.14"
 
     /** 预置实例对应的原版版本号，用于给界面显示和做兼容性判断 */
     const val BASE_VERSION = "1.21.11"
@@ -24,7 +24,7 @@ object EasyContract {
      * 预置包内容版本。每次重新生成 preset.zip 时必须 +1，
      * App 发现本地 marker 记录的版本低于此值会重新解压。
      */
-    const val PRESET_VERSION = 9   // 9: v1.13 性能改造——移除 BetterF3、随包 mod 语言精简、EasyTouch 1.3、EasyBoost 1.0
+    const val PRESET_VERSION = 10   // 10: v1.14 新增 Farmer's Delight（农夫乐事，田园种田/烹饪）；9: v1.13 语言精简、EasyTouch 1.3、EasyBoost 1.0
 
     /** 随预置包分发的自研触屏模组 jar（mods/ 下的文件名） */
     const val EASY_MOD_JAR = "easytouch-1.3.0.jar"

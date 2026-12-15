@@ -47,6 +47,11 @@ public abstract class MouseMixin {
             return;
         }
         if (action != 1) return;
+        // 仍处在长按状态却收到新的左键按下：说明上一次松开事件丢失（例如切屏/触屏异常）。
+        // 先复位旧状态；新的按下按正常流程重新判定，避免旧长按状态继续在 tick 中触发合成点击。
+        if (CraftTask.isPressing()) {
+            CraftTask.cancel();
+        }
         if (client.getOverlay() != null) return;
 
         Screen screen = client.currentScreen;
@@ -60,6 +65,7 @@ public abstract class MouseMixin {
 
         // 1) 「整理」按钮优先于槽位点击。
         if (access.easytouch$hasSortButton() && access.easytouch$isOverSortButton(mouseX, mouseY)) {
+            CraftTask.cancel(); // 整理期间不保留任何长按合成状态
             SortHelper.sort(handled);
             ci.cancel();
             return;

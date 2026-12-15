@@ -343,7 +343,9 @@ public final class Accounts {
             });
         }
 
-        triggerAuthlibInjectorUpdateCheck();
+        // FCL-Easy：预置包只使用离线账户，启动时不检查 authlib-injector 更新，
+        // 避免离线环境每次冷启动都发一次无用的外网请求并拖慢启动。
+        // triggerAuthlibInjectorUpdateCheck();
 
         for (AuthlibInjectorServer server : config().getAuthlibInjectorServers()) {
             if (selected instanceof AuthlibInjectorAccount && ((AuthlibInjectorAccount) selected).getServer() == server)

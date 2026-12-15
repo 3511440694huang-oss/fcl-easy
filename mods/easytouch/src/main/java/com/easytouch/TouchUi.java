@@ -1,5 +1,7 @@
 package com.easytouch;
 
+import net.minecraft.text.Text;
+
 /** 触屏按钮的尺寸与布局常量（全部按 GUI 像素）。 */
 public final class TouchUi {
     private TouchUi() {
@@ -15,4 +17,6 @@ public final class TouchUi {
     public static final int MARGIN_BOTTOM = 6;
     /** 屏幕四周至少保留的边距，保证按钮不会被窗口裁掉。 */
     public static final int SCREEN_MARGIN = 2;
+    /** 「整理」按钮文字。常量复用，避免每帧绘制时 Text.literal 的临时分配。 */
+    public static final Text SORT_LABEL = Text.literal("整理");
 }

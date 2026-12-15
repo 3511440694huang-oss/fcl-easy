@@ -226,15 +226,21 @@ class EasyHomeActivity : FCLActivity() {
 
         launching = true
         easyPlay?.isEnabled = false
-        EasyLauncher.launch(this)
+        if (!EasyLauncher.launch(this)) {
+            launching = false
+            easyPlay?.isEnabled = true
+            return
+        }
 
-        // 兜底：万一 FCL 内部把启动流程吞掉了（异常只写日志），别让按钮一直灰着没反应
+        // 兜底：万一 FCL 内部把启动流程吞掉了（异常只写日志），别让按钮一直灰着没反应。
+        // 不能短于 FCL 真正拉起 JVMActivity 的时间：真机启动日志里点下到 JVMActivity 约 2 秒，
+        // 1.2 秒就解锁会让用户在等待期连点出两个 JVM。
         easyPlay?.postDelayed({
             if (!paused && !isFinishing && !isDestroyed) {
                 launching = false
                 easyPlay?.isEnabled = true
             }
-        }, 1200L)
+        }, 5000L)
     }
 
     // ==================== 横竖屏切换 ====================

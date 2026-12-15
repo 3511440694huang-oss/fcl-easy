@@ -10,7 +10,7 @@
 ![Platform](https://img.shields.io/badge/Android-8.0%2B-green.svg)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11-orange.svg)
 ![Fabric Loader](https://img.shields.io/badge/Fabric_Loader-0.20.1-blueviolet.svg)
-![Version](https://img.shields.io/badge/version-v1.11-informational.svg)
+![Version](https://img.shields.io/badge/version-v1.12-informational.svg)
 
 ## 项目性质
 
@@ -25,10 +25,10 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 | 模组加载器 | Fabric Loader 0.20.1（游戏运行时 Java 21） |
 | Android | minSdk 26（Android 8.0），targetSdk 34，compileSdk 35；仅 arm64-v8a |
 | 应用包名 | `com.tungsten.fcl.easy`（namespace 保持 `com.tungsten.fcl`） |
-| 当前版本 | v1.11（预置包 `PRESET_VERSION=7`） |
+| 当前版本 | v1.12（预置包 `PRESET_VERSION=8`） |
 | 许可 | GPL-3.0，见 [LICENSE](LICENSE) |
 
-> 版本号说明：对外发行版本为 v1.11；Android 构建的 `versionName` / `versionCode` 在 `FCL/build.gradle.kts` 的 `defaultConfig` 中维护，当前仍沿用上游基线 1.3.5.2 / 1352。
+> 版本号说明：对外发行版本为 v1.12；Android 构建的 `versionName` / `versionCode` 在 `FCL/build.gradle.kts` 的 `defaultConfig` 中维护，当前仍沿用上游基线 1.3.5.2 / 1352。
 
 ## 功能
 
@@ -36,7 +36,8 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 
 - 首次打开自动完成两件事：把随包携带的 Java 21、LWJGL、Caciocavallo、JNA 运行环境解压到应用内部存储；把预置包里的版本、依赖库、mod 与配置铺到游戏目录。
 - v1.11 修复了全新安装首次启动会停在 FCL「运行库」页的问题：`SplashActivity` 直接进入 `EasyHomeActivity`，由 `EasyBootstrap` 全自动安装运行库；安装完成后重扫 `JavaManager`，解压预置包后重新刷新版本列表，点「开始游戏」即可识别实例。
-- 预置包采用“只补缺失文件”的方式解压，已有存档、已有配置不会被覆盖；完成后若应用内没有可用账户（或已有用户名不合法）会要求输入名字（允许字母、数字、下划线，3–16 位）。
+- v1.12 性能与稳定性优化：自研 EasyTouch 1.2.0 的「整理」改为先合并同物品同组件的未满堆叠、再排序；移除无手柄环境下每次启动都会报 HID/libudev 错误的 Controlify，并把 Zoomify 依赖的 YACL 提为独立模组；关闭 Xaero/ModMenu 启动更新检查与 Veinminer 统计上报，开启 REI 缓存渲染；客户端模拟距离 12→6（与 2 区块渲染距离匹配），服务端 8→6，并移除服务端无效的纯客户端 mod。
+- 预置包采用“只补缺失文件”的方式解压，已有存档、已有配置不会被覆盖；写文件先落 `.part` 再原子改名，系统中断不会留下被当成“已存在”的半截 jar，`libraries/versions` 下的截断 jar/json 会按 zip 长度自动重解。运行库是否就绪按 `version` 文件 + 入口文件判断，不以“目录非空”冒充安装完成。完成后若应用内没有可用账户（或已有用户名不合法）会要求输入名字（允许字母、数字、下划线，3–16 位）。
 - 准备过程有中文进度与失败原因，失败可原地重试。返回键直接退出应用，不进入任何技术界面。
 - 首页只保留三个入口：**开始游戏**、**安装新内容**、**浏览模组**；工具栏右侧提供“自动 / 横屏 / 竖屏”切换。
 - “开始游戏”前会检查实例、账户、用户名和版本仓库状态，再复用 FCL 的 `Versions.launch` 启动；版本切换、账户管理、下载页、设置页、JVM 参数与日志入口不暴露。
@@ -65,7 +66,7 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 
 - 自研 Fabric 客户端模组，源码在 [mods/easytouch](mods/easytouch)，不依赖 Fabric API，也不依赖键盘修饰键。
 - **长按合成结果物品**：按住不足 300ms 为普通点击；按住达到 300ms 后连续向结果槽发送快速移动，间隔从 400ms 在 2 秒内线性降到 100ms，松开、换界面或结果槽持续为空即停止。适用于背包、工作台、切石机等有标准合成结果槽的界面。
-- **整理按钮**：40×16 GUI 像素，在所有带玩家主背包槽的物品界面显示；整理玩家主背包，箱子、木桶、潜影盒、发射器/投掷器、漏斗界面额外整理容器槽位，不触碰熔炉、切石机、工作台等界面的输入/输出槽。只移动整组，不拆分、不合并。
+- **整理按钮**：40×16 GUI 像素，在所有带玩家主背包槽的物品界面显示；整理玩家主背包，箱子、木桶、潜影盒、发射器/投掷器、漏斗界面额外整理容器槽位，不触碰熔炉、切石机、工作台等界面的输入/输出槽。点击时先把同一区域内物品和组件都相同的未满堆叠合并成满堆叠，再按物品注册 ID 稳定排序；玩家主背包与容器分别处理，不跨区域搬运，重复点击幂等。
 - 触屏需要 FCL 的鼠标模式为默认的 CLICK，或按住屏幕上的 × 按钮；外接鼠标可直接按住左键。SLIDE 模式的手指长按不会产生按住事件。
 
 ### 连锁挖矿与范围采集
@@ -138,9 +139,9 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 ### 首次准备（EasyBootstrap）
 
 - 阶段划分：运行环境（0–55%）→ 解压预置包（55–92%）→ 选择版本与收尾（92–100%）。运行环境包括 Java 21、LWJGL 3.3.3/3.4.1、Caciocavallo 8/17、JNA。
-- 准备状态写入游戏目录的 `.easy_boot.json`，其中记录 `presetVersion`；标记版本低于 `EasyContract.PRESET_VERSION` 时重新解压。每次只写入目标不存在文件，因此不覆盖用户存档与已有配置。
+- 准备状态写入游戏目录的 `.easy_boot.json`，其中记录 `presetVersion`；标记版本低于 `EasyContract.PRESET_VERSION` 时重新解压。每次只写入目标不存在文件，因此不覆盖用户存档与已有配置。解压前从 `preset-manifest.json` 读取条目总数，不再为了进度条先整包解压一遍；`EasyBootstrap.run` 在进程内串行，Activity 旋转重建不会并发解压同一预置包。
 - 预置包解压前逐条检查规范化路径，阻止目录穿越；预置包来自 APK `assets/easy/preset.zip`。
-- 升级迁移：v6 默认修正会在旧标记 1–5 升级时关闭 Iris 光影与 ImmediatelyFast `enhanced_batching`；v7 修正会关闭 VeinMiner 的 `client.allow`、清理 VeinMiner 更新暂存目录，并删除旧版 ISB、One Click Crafting、重复的旧 cloth-config、VeinMiner 客户端附庸与旧版 EasyTouch jar。
+- 升级迁移：v6 默认修正会在旧标记 1–5 升级时关闭 Iris 光影与 ImmediatelyFast `enhanced_batching`；v7 修正会关闭 VeinMiner 的 `client.allow`、清理 VeinMiner 更新暂存目录，并删除旧版 ISB、One Click Crafting、重复的旧 cloth-config、VeinMiner 客户端附庸与旧版 EasyTouch jar；v8 会关闭 Xaero 联网/更新提醒与 ModMenu 更新检查、开启 REI 缓存渲染、关闭 VeinMiner 统计上报、把模拟距离从 12 调到 6，并删除 Controlify 及其配置，同时由预置包补入独立 YACL。
 - 离线账户在首页引导创建（`UUID.nameUUIDFromBytes("OfflinePlayer:<name>")`），并选中预置版本 `fabric-loader-0.20.1-1.21.11`；内存分配设为自动（FCL 按设备 RAM 计算）。
 
 ### 指令与 Modrinth 安装
@@ -165,9 +166,9 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 
 ### EasyTouch
 
-- 位于 [mods/easytouch](mods/easytouch)，Fabric Loom 1.14.10、Yarn `1.21.11+build.6`、JDK 21、Gradle 9.8.x 构建，产物为 `easytouch-1.1.0.jar`（默认预置文件名）。
-- Mixin 注入 `HandledScreen.renderMain` 的 TAIL 绘制整理按钮，并接管结果槽上的鼠标按下/松开；`CraftTask` 是长按状态机，`SortHelper` 负责稳定排序，`SpeedCurve` 是纯函数速度曲线。
-- 源码在仓库中；编译产物不入库。生成预置包前，需要先把构建出的 `easytouch-1.1.0.jar` 放进本机实例的 `mods/` 目录。
+- 位于 [mods/easytouch](mods/easytouch)，Fabric Loom 1.14.10、Yarn `1.21.11+build.6`、JDK 21、Gradle 9.8.x 构建，产物为 `easytouch-1.2.0.jar`（默认预置文件名）。
+- Mixin 注入 `HandledScreen.renderMain` 的 TAIL 绘制整理按钮，并接管结果槽上的鼠标按下/松开；`CraftTask` 是长按状态机，`SortHelper` 负责合并未满堆叠与稳定排序，`SpeedCurve` 是纯函数速度曲线。
+- 源码在仓库中；编译产物不入库。生成预置包前，需要先把构建出的 `easytouch-1.2.0.jar` 放进本机实例的 `mods/` 目录。
 
 ## 构建
 
@@ -284,7 +285,7 @@ FCL-Easy/
 - 联机时，VeinMiner、Actually Harvest 等服务端相关 mod 需要服务端也安装；本仓库与预置包不包含联机服务端。
 - 中文名索引来自静态 `mod.csv`，与 Modrinth 最新项目可能存在时间差；解析失败会给出中文提示，不会猜测安装。镜像只加速元数据，不保证文件下载速度。
 - `release` 当前使用调试证书签名；正式对外分发前应替换生产签名并与所有已安装用户使用同一把钥匙，否则无法覆盖升级。`preset.zip` 不在仓库中，没有该文件时首次启动会失败。
-- 版本记录中的 v1.8–v1.10 为历史构建，当前源码对应 v1.11。
+- 版本记录中的 v1.8–v1.11 为历史构建，当前源码对应 v1.12。
 
 ## 许可与致谢
 
@@ -315,3 +316,4 @@ FCL-Easy/
 - **v1.9**：EasyTouch 1.1.0 改为长按结果槽渐加速合成（300ms 起，间隔 400ms→100ms），整理按钮缩小为 40×16 并在带主背包槽的物品界面显示，移除合成按钮与箭头；默认关闭 Iris 光影与 ImmediatelyFast `enhanced_batching` 并支持旧版升级迁移；清理重复的 cloth-config；加固 FCL `TouchPad` 的按住/跨模式释放；`PRESET_VERSION=6`。
 - **v1.10**：移除 VeinMiner 客户端附庸并关闭 `client.allow`，修复无键盘时连锁挖矿失效；新增 Actually Harvest 1.1.7.0（右键收获作物、锄头范围收获与甜浆果丛）；预置包 285 个文件 / 29 个客户端 mod；`PRESET_VERSION=7`。
 - **v1.11**：修复全新安装首次启动停在 FCL 运行库页的问题（Splash 不再进入 RuntimeFragment；EasyBootstrap 自动装运行库、重扫 Java、解压后刷新版本列表）；启动准备页横屏改用统一色板并补上错误色；Android 12+ 自适应图标底色固定为品牌绿；分类 chip 恢复 40dp 触控 / 32dp 可视；越南语应用名修正；构建脚本与 README 去除本机路径，仓库剔除第三方 mod / 预置包 / 密钥 / 上游 CI；挖矿速查表修正下界矿石范围为 10～117。
+- **v1.12**：性能与稳定性优化——EasyTouch 1.2.0「整理」先合并同物品同组件堆叠再排序（不跨区域、不合并不同组件），并复位长按状态、缓存按钮文字；移除 Controlify（消除 HID/libudev/SDL 启动报错），YACL 提为独立模组保留 Zoomify；关闭 Xaero 联网/更新检查、ModMenu 更新检查、Veinminer 统计上报，开启 REI 缓存渲染、Xaero 世界地图常驻区域 300→128；客户端模拟距离 12→6、服务端 8→6；移除服务端无效的 BadOptimizations；启动时跳过离线无用的 authlib-injector 更新检查；预置解压改 `.part` 原子落盘并把运行库完整性从“目录非空”改成 `version` + 入口文件校验，自举进程级串行防旋转重建重复解压；自动内存分配不再超过当前可用内存；模组安装全局串行，更新换文件名时自动停用旧 jar；不再每 3 天清空 FCL 的资产/库缓存；开始游戏按钮锁延长到 5 秒并显示同步启动失败提示；预置包 286 个文件 / 29 个客户端 mod / 7 个服务端 mod；`PRESET_VERSION=8`。

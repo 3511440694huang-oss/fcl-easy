@@ -32,7 +32,6 @@ import com.tungsten.fcl.util.LegalAgreement
 import com.tungsten.fcl.util.RuntimeUtils
 import com.tungsten.fclauncher.utils.FCLPath
 import com.tungsten.fclcore.util.Logging
-import com.tungsten.fclcore.util.io.FileUtils
 import com.tungsten.fcllibrary.component.FCLActivity
 import com.tungsten.fcllibrary.component.dialog.FCLAlertDialog
 import com.tungsten.fcllibrary.component.theme.ThemeEngine
@@ -145,15 +144,9 @@ class SplashActivity : FCLActivity() {
                 runCatching { ConfigHolder.init() }.exceptionOrNull()?.let {
                     Logging.LOG.log(Level.WARNING, it.message)
                 }
-                if (System.currentTimeMillis() - sharedPreferences.getLong(
-                        "clear_cache", 0L
-                    ) >= 3 * 1000 * 60 * 60 * 24
-                ) {
-                    FileUtils.cleanDirectoryQuietly(File(FCLPath.CACHE_DIR).getParentFile())
-                    sharedPreferences.edit {
-                        putLong("clear_cache", System.currentTimeMillis())
-                    }
-                }
+                // 不再定期清空 app cache：FCL 的资产/库缓存（约 500MB）就在
+                // cache/fclauncher/cache 与 cache/fclauncher/libraries，清掉后下一次启动
+                // 要逐文件 SHA-1 重验并重新复制，纯属自伤。Android 在空间紧张时会自行回收 cache。
             }
             // Easy 定制版：启动后进入傻瓜首页，而不是 FCL 原本的版本列表主界面。
             // MainActivity 仍保留（指令页/启动流程内部还会用到它的部分能力），但不再作为入口。

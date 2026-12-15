@@ -9,7 +9,7 @@
 | `preset.zip` | 首次启动时解压到游戏目录的预置内容（版本、库、模组、配置等） | 否 |
 | `preset-manifest.json` | 与 `preset.zip` 同时生成的构建元数据 | 否 |
 
-`preset.zip` 体积约 180 MB，包含 Minecraft 原版文件、Fabric 库以及第三方模组、资源包、光影等第三方内容。它只在本机生成并随 APK 分发；仓库根目录的 `.gitignore` 已排除这两个文件，仍有本目录说明保留在仓库中。
+`preset.zip` 体积约 174 MB，包含 Minecraft 原版文件、Fabric 库以及第三方模组、资源包、光影等第三方内容。它只在本机生成并随 APK 分发；仓库根目录的 `.gitignore` 已排除这两个文件，仍有本目录说明保留在仓库中。
 
 ## 如何生成
 

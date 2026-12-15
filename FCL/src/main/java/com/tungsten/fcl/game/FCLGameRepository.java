@@ -517,7 +517,9 @@ public class FCLGameRepository extends DefaultGameRepository {
         if (auto) {
             available -= 384 * 1024 * 1024; // Reserve 384MiB memory for off-heap memory and HMCL itself
             if (available <= 0) {
-                return minimum;
+                long fallback = Math.min(minimum, 512L * 1024 * 1024);
+                LOG.log(Level.INFO, "Auto memory: available<=0, fallback=" + (fallback / 1048576) + "MB");
+                return fallback;
             }
 
             final long threshold = 8L * 1024 * 1024 * 1024;
@@ -525,7 +527,16 @@ public class FCLGameRepository extends DefaultGameRepository {
                             ? (long) (available * 0.8)
                             : (long) (threshold * 0.8 + (available - threshold) * 0.2),
                     16384L * 1024 * 1024);
-            return Math.max(minimum, suggested);
+
+            // auto 模式不能把 UI 的默认值当硬地板：物理可用内存已经低于 minimum 时，
+            // 继续给 2GB 会让 JVM + 直接内存超过系统可用量，触发 LMK/swap。
+            // 不改变 0.8 系数与 Xms=512；只保证堆上限不超过当前 available。
+            final long floor = Math.min(minimum, available);
+            long result = Math.max(floor, Math.min(suggested, available));
+            LOG.log(Level.INFO, "Auto memory: available=" + (available / 1048576)
+                    + "MB floor=" + (floor / 1048576) + "MB suggested="
+                    + (suggested / 1048576) + "MB result=" + (result / 1048576) + "MB");
+            return result;
         } else {
             return minimum;
         }

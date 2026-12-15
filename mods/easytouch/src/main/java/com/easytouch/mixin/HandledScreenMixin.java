@@ -11,7 +11,6 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -137,10 +136,9 @@ public abstract class HandledScreenMixin implements EasyScreenAccess {
         context.fill(bx + 1, by + 1, bx + w - 1, by + h - 1, hovered ? 0xFF3C4043 : 0xFF28282A);
         context.fill(bx + 1, by + 1, bx + w - 1, by + 2, hovered ? 0xFF5F6368 : 0xFF3C4043);
 
-        Text label = Text.literal("整理");
-        int textWidth = font.getWidth(label);
+        int textWidth = font.getWidth(TouchUi.SORT_LABEL);
         int textX = bx + (w - textWidth) / 2;
         int textY = by + (h - font.fontHeight) / 2;
-        context.drawTextWithShadow(font, label, textX, textY, 0xFFE3E3E3);
+        context.drawTextWithShadow(font, TouchUi.SORT_LABEL, textX, textY, 0xFFE3E3E3);
     }
 }

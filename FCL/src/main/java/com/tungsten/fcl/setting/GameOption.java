@@ -71,18 +71,18 @@ public class GameOption {
 
             parameterMap.clear();
 
-            try {
-                BufferedReader reader = new BufferedReader(new FileReader(optionFile));
+            try (BufferedReader reader = new BufferedReader(new FileReader(optionFile))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     int firstColonIndex = line.indexOf(':');
                     if (firstColonIndex < 0) {
+                        // 游戏仍在写 options.txt 时 FileObserver 可能读到半行（如 toggleA）。
+                        // 只跳过这一行，不能因此清空已经读到的其它选项。
                         Logging.LOG.log(Level.INFO, "No colon on line \"" + line + "\", skipping");
                         continue;
                     }
                     parameterMap.put(line.substring(0, firstColonIndex), line.substring(firstColonIndex + 1));
                 }
-                reader.close();
             } catch (IOException e) {
                 Logging.LOG.log(Level.WARNING, "Could not load options.txt", e);
             }
@@ -131,12 +131,24 @@ public class GameOption {
                 if (fileObserver != null) {
                     fileObserver.stopWatching();
                 }
-                FileUtils.writeText(new File(optionPath), result.toString());
-                if (fileObserver != null) {
-                    fileObserver.startWatching();
+                File optionFile = new File(optionPath);
+                File temporary = new File(optionFile.getParentFile(), optionFile.getName() + ".tmp");
+                try {
+                    FileUtils.writeText(temporary, result.toString());
+                    if (!temporary.renameTo(optionFile)) {
+                        FileUtils.writeText(optionFile, result.toString());
+                        temporary.delete();
+                    }
+                } catch (IOException e) {
+                    temporary.delete();
+                    throw e;
                 }
             } catch (IOException e) {
                 Logging.LOG.log(Level.WARNING, "Could not save options.txt", e);
+            } finally {
+                if (fileObserver != null) {
+                    fileObserver.startWatching();
+                }
             }
         }
     }

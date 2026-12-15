@@ -14,6 +14,7 @@ import com.tungsten.fcl.util.RuntimeUtils
 import com.tungsten.fclauncher.utils.FCLPath
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -127,24 +128,47 @@ object EasyBootstrap {
      */
     private fun runtimeReady(): Boolean {
         return hasFile(FCLPath.JAVA_21_PATH, "version") &&
-                isNonEmptyDir(File(FCLPath.LWJGL_DIR, "3.3.3")) &&
-                isNonEmptyDir(File(FCLPath.LWJGL_DIR, "3.4.1")) &&
-                isNonEmptyDir(File(FCLPath.CACIOCAVALLO_8_DIR)) &&
-                isNonEmptyDir(File(FCLPath.CACIOCAVALLO_17_DIR)) &&
-                isNonEmptyDir(File(FCLPath.JNA_PATH))
+                lwjglReady("3.3.3") &&
+                lwjglReady("3.4.1") &&
+                caciocavallo8Ready() &&
+                caciocavallo17Ready() &&
+                jnaReady()
     }
 
     private fun hasFile(dir: String, name: String) = File(dir, name).isFile
 
-    private fun isNonEmptyDir(dir: File): Boolean {
-        val children = dir.list()
-        return dir.isDirectory && !children.isNullOrEmpty()
+    /**
+     * 运行库完整性标记。只检查「目录非空」会把上一次被系统杀掉时留下的半个目录
+     * 当成已安装完成，结果启动器跳过重装、游戏缺 native 直接崩。
+     * 每个组件都要求 version 文件 + 一个实际入口文件。
+     */
+    private fun lwjglReady(version: String): Boolean {
+        val dir = File(FCLPath.LWJGL_DIR, version)
+        return hasFile(dir.path, "version") && hasFile(dir.path, "lwjgl.jar")
     }
+
+    private fun caciocavallo8Ready(): Boolean =
+        hasFile(FCLPath.CACIOCAVALLO_8_DIR, "version") &&
+                hasFile(FCLPath.CACIOCAVALLO_8_DIR, "cacio-shared-1.10-SNAPSHOT.jar")
+
+    private fun caciocavallo17Ready(): Boolean =
+        hasFile(FCLPath.CACIOCAVALLO_17_DIR, "version") &&
+                hasFile(FCLPath.CACIOCAVALLO_17_DIR, "cacio-agent.jar")
+
+    /** 1.21.11 的 authlib 依赖 JNA 5.17.0；version 文件最先复制，必须再确认 native 已落地。 */
+    private fun jnaReady(): Boolean =
+        hasFile(FCLPath.JNA_PATH, "version") &&
+                hasFile(File(FCLPath.JNA_PATH, "5.17.0").path, "libjnidispatch.so")
 
     /**
      * 执行自举。内部会读 assets、写大量文件，**必须在 IO 线程调用**。
      * `onProgress` 在调用线程上同步回调。
+     *
+     * 进程级串行：准备页默认允许旋转，Activity 重建时旧协程可能仍在解压，
+     * 新 Activity 又会调一次 run。若并发解压同一预置包，轻则重复写文件，重则写坏版本/配置。
+     * 后到的调用会等前一次跑完，再发现已就绪并快速返回；重复准备不会并发。
      */
+    @Synchronized
     fun run(context: Context, onProgress: (Int, String) -> Unit): Boolean {
         try {
             // ---------- 1. 运行环境 ----------
@@ -222,17 +246,16 @@ object EasyBootstrap {
             Step("游戏运行环境", hasFile(FCLPath.JAVA_21_PATH, "version")) {
                 RuntimeUtils.installJava(context, FCLPath.JAVA_21_PATH, "app_runtime/java/jre21", null)
             },
-            Step("图形库", isNonEmptyDir(File(FCLPath.LWJGL_DIR, "3.3.3")) &&
-                    isNonEmptyDir(File(FCLPath.LWJGL_DIR, "3.4.1"))) {
+            Step("图形库", lwjglReady("3.3.3") && lwjglReady("3.4.1")) {
                 RuntimeUtils.install(context, FCLPath.LWJGL_DIR, "app_runtime/lwjgl", null)
             },
-            Step("窗口支持", isNonEmptyDir(File(FCLPath.CACIOCAVALLO_8_DIR))) {
+            Step("窗口支持", caciocavallo8Ready()) {
                 RuntimeUtils.install(context, FCLPath.CACIOCAVALLO_8_DIR, "app_runtime/caciocavallo", null)
             },
-            Step("窗口支持", isNonEmptyDir(File(FCLPath.CACIOCAVALLO_17_DIR))) {
+            Step("窗口支持", caciocavallo17Ready()) {
                 RuntimeUtils.install(context, FCLPath.CACIOCAVALLO_17_DIR, "app_runtime/caciocavallo17", null)
             },
-            Step("系统接口", isNonEmptyDir(File(FCLPath.JNA_PATH))) {
+            Step("系统接口", jnaReady()) {
                 RuntimeUtils.installJna(context, FCLPath.JNA_PATH, "app_runtime/jna", null)
             }
         )
@@ -302,11 +325,31 @@ object EasyBootstrap {
                         target.parentFile?.mkdirs()
                         // 只在目标不存在时写入：设备上已有游戏目录（比如先装过官方 FCL）
                         // 的话，用户的配置、存档、mod 一律原样保留，预置包只补空缺。
-                        if (!target.isFile) {
-                            FileOutputStream(target).use { out ->
-                                zip.copyTo(out, 1 shl 16)
+                        // 例外：libraries/versions 下不可变的 jar/json 如果长度与压缩包不一致，
+                        // 说明上次解压被系统杀掉，留下截断文件；必须重解，否则永远修不回来。
+                        val needsWrite = !target.isFile || shouldRepairImmutableFile(target, entry)
+                        if (needsWrite) {
+                            // 先写 .part 再原子改名：解压中断只会留下 .part，
+                            // 不会留下被当成「已存在」的截断最终文件。
+                            val part = File(target.parentFile, target.name + ".part")
+                            try {
+                                FileOutputStream(part).use { out ->
+                                    zip.copyTo(out, 1 shl 16)
+                                }
+                                if (target.exists() && !target.delete()) {
+                                    throw IOException("无法替换损坏文件：${target.absolutePath}")
+                                }
+                                if (!part.renameTo(target)) {
+                                    // 部分 FUSE/SD 卡实现 renameTo 会失败，退化为复制后删除；
+                                    // 仍是「临时文件写完才出现在最终路径」，不会留下半截文件。
+                                    part.copyTo(target, overwrite = true)
+                                    part.delete()
+                                }
+                                written++
+                            } catch (e: Exception) {
+                                part.delete()
+                                throw e
                             }
-                            written++
                         }
                     }
                     zip.closeEntry()
@@ -348,6 +391,11 @@ object EasyBootstrap {
      * v7：旧预置包带了 veinminer-client（只认键盘热键）。没有键盘时永远触发不了热键，
      * 服务端会因为「客户端已注册但未 ready」直接拒绝连锁。这里把服务端的 client.allow
      * 关掉兜底；对应 jar 由 [removeObsoleteFiles] 删除。
+     *
+     * v8：性能/稳定性默认值。关闭 Xaero 的联网检查与更新提醒、ModMenu 更新检查，
+     * 打开 REI 缓存渲染，关闭 Veinminer 统计上报；并把 options.txt 的模拟距离从默认 12
+     * 调到 6（渲染距离只有 2 时，12 会白白多 tick 大量不可见区块）。同样只改旧默认值，
+     * 用户手动改过的值不会被覆盖。
      */
     private fun applyDefaultsForUpgrade(previousVersion: Int) {
         if (previousVersion <= 0) return
@@ -382,6 +430,76 @@ object EasyBootstrap {
         if (previousVersion < 7) {
             disableVeinminerClientAddon()
         }
+        if (previousVersion < 8) {
+            applyPerformanceDefaultsV8()
+        }
+    }
+
+    /** 只替换旧默认值；用户改过的值保持不动。 */
+    private fun replaceInInstanceFile(relativePath: String, replacements: List<Pair<String, String>>, label: String) {
+        val f = File(EasyPaths.instanceDir, relativePath)
+        if (!f.isFile) return
+        try {
+            val old = f.readText()
+            var new = old
+            for ((from, to) in replacements) new = new.replace(from, to)
+            if (new != old) {
+                f.writeText(new)
+                Log.i(TAG, "v8 默认：$label")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "v8 更新 $relativePath 失败", e)
+        }
+    }
+
+    /** v8：离线用户不需要的启动期联网检查 / 遥测，以及内存与模拟距离调优。 */
+    private fun applyPerformanceDefaultsV8() {
+        replaceInInstanceFile(
+            "config/xaero/lib/common.cfg",
+            listOf("allow_internet_access = true" to "allow_internet_access = false"),
+            "已关闭 Xaero 联网检查（版本/Patreon）"
+        )
+        replaceInInstanceFile(
+            "config/xaero/minimap/client.cfg",
+            listOf("update_notifications = true" to "update_notifications = false"),
+            "已关闭 Xaero 小地图更新提醒"
+        )
+        replaceInInstanceFile(
+            "config/xaero/world-map/client.cfg",
+            listOf(
+                "update_notifications = true" to "update_notifications = false",
+                "max_loaded_regions = 300" to "max_loaded_regions = 128"
+            ),
+            "已关闭 Xaero 世界地图更新提醒并限制常驻区域缓存为 128"
+        )
+        replaceInInstanceFile(
+            "config/modmenu.json",
+            listOf(
+                "\"update_checker\": true" to "\"update_checker\": false",
+                "\"button_update_badge\": true" to "\"button_update_badge\": false"
+            ),
+            "已关闭 ModMenu 启动更新检查"
+        )
+        replaceInInstanceFile(
+            "config/roughlyenoughitems/config.json5",
+            listOf("\"cachingFastEntryRendering\": false" to "\"cachingFastEntryRendering\": true"),
+            "已开启 REI 条目缓存渲染"
+        )
+        replaceInInstanceFile(
+            "config/Veinminer/settings.json",
+            listOf("\"metrics\": true" to "\"metrics\": false"),
+            "已关闭 Veinminer 统计上报"
+        )
+        replaceInInstanceFile(
+            "config/Veinminer/client_patterns.json",
+            listOf("\"metrics\": true" to "\"metrics\": false"),
+            "已关闭 Veinminer 客户端模式统计上报"
+        )
+        replaceInInstanceFile(
+            "options.txt",
+            listOf("simulationDistance:12" to "simulationDistance:6"),
+            "已把模拟距离从 12 调到 6（渲染距离只有 2，减少不可见区块 tick）"
+        )
     }
 
     /** v7：禁止 Veinminer 接收任何客户端附加组件，避免无键盘时连锁失灵。 */
@@ -433,6 +551,15 @@ object EasyBootstrap {
         }
         val oldConfig = File(EasyPaths.instanceDir, "config/oneclickcrafting.json")
         if (oldConfig.isFile && oldConfig.delete()) Log.i(TAG, "已移除旧配置：oneclickcrafting.json")
+        // v8：Controlify 在手机上每次启动都会报 HID/libudev 错误，用户只有触屏+鼠标；
+        // 唯一依赖它的 YACL 已作为独立 mod 随预置包提供，配置只属于 Controlify，可删。
+        val controlifyConfig = File(EasyPaths.instanceDir, "config/controlify.json")
+        if (controlifyConfig.isFile && controlifyConfig.delete()) Log.i(TAG, "已移除 Controlify 配置")
+        mods.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.startsWith("controlify-")) {
+                if (f.delete()) Log.i(TAG, "已移除手柄支持（无手柄环境，启动会报 HID 错误）：${f.name}")
+            }
+        }
         // 自研模组以后升级会换文件名，旧版本的 jar 也一并清掉
         mods.listFiles()?.forEach { f ->
             if (f.isFile && f.name.startsWith("easytouch-") && f.name != EasyContract.EASY_MOD_JAR) {
@@ -447,7 +574,32 @@ object EasyBootstrap {
         }
     }
 
+    /**
+     * 只修复预置包里「不可变」的游戏文件；config/options 等用户可编辑文件长度变化是正常的，
+     * 不能按 zip 里的长度覆盖。jar 与版本 json 被截断则一定是坏文件。
+     */
+    private fun shouldRepairImmutableFile(target: File, entry: java.util.zip.ZipEntry): Boolean {
+        if (entry.size < 0 || target.length() == entry.size) return false
+        val name = entry.name.replace('\\', '/')
+        return name.startsWith("libraries/") ||
+                (name.startsWith("versions/") &&
+                        (name.endsWith(".jar") || name.endsWith(".json") ||
+                                name.contains("/mods/") || name.contains("/.fabric/")))
+    }
+
+    /**
+     * 预置条目总数：make-preset 会生成 preset-manifest.json，直接读它，
+     * 避免为了数数先把 180MB 的 zip 完整解压一遍。manifest 缺失时才回退旧扫描。
+     */
     private fun countEntries(context: Context): Int {
+        try {
+            context.assets.open("easy/preset-manifest.json").bufferedReader(Charsets.UTF_8).use { reader ->
+                val files = JsonParser.parseReader(reader).asJsonObject.get("files")?.asInt ?: 0
+                if (files > 0) return files
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取预置包清单失败，回退扫描 zip", e)
+        }
         var n = 0
         context.assets.open(EasyContract.PRESET_ASSET).use { raw ->
             ZipInputStream(raw.buffered(1 shl 16)).use { zip ->

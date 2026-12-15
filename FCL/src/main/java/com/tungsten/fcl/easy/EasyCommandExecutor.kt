@@ -89,9 +89,14 @@ object EasyCommandExecutor {
      * 单行失败不影响其它行；每行执行完通过 [onLine] 回一行或多行中文结果，
      * 过程通过 [onProgress] 回百分比 + 中文状态。
      *
+     * 进程级串行：模组库允许多行同时安装，若两个任务共享同一前置（例如 fabric-api），
+     * 固定 `.part` 临时文件会互相覆盖。整个执行器串行后，UI 仍然可以同时显示多个「安装中」，
+     * 实际下载/写清单排队完成。
+     *
      * @param onProgress (percent 0..100, 中文状态文案)
      * @param onLine (第几条指令，从 1 开始, 该指令的中文结果，可能含换行)
      */
+    @Synchronized
     fun run(
         context: Context,
         instructions: List<Instruction>,
@@ -620,6 +625,26 @@ object EasyCommandExecutor {
     ) {
         synchronized(MANIFEST_LOCK) {
             val entries = loadManifest()
+            // 同一个项目换文件名（例如 1.0.jar → 1.1.jar）时，旧 jar 必须一起移除，
+            // 否则 Fabric 会同时加载两个版本，轻则 duplicate mod，重则直接崩。
+            // 只处理清单里登记过的项目；预置包自带、未登记的项目不动。
+            val previous = entries.filter { old ->
+                old.type == typeName(project.type) && old.fileName != file.name &&
+                        ((project.projectId.isNotEmpty() && old.projectId == project.projectId) ||
+                                (project.slug.isNotEmpty() && old.slug == project.slug))
+            }
+            for (old in previous) {
+                val oldFile = File(directoryFor(typeOf(old.type)), old.fileName)
+                if (oldFile.isFile) {
+                    val disabled = File(oldFile.parentFile, oldFile.name + ".disabled")
+                    if (oldFile.renameTo(disabled)) {
+                        Log.i(TAG, "已停用旧版本：${old.fileName}")
+                    } else if (oldFile.delete()) {
+                        Log.i(TAG, "已删除旧版本：${old.fileName}")
+                    }
+                }
+                entries.remove(old)
+            }
             entries.removeAll { it.fileName == file.name && it.type == typeName(project.type) }
             entries.add(
                 InstalledEntry(

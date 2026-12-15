@@ -2,6 +2,7 @@ package com.tungsten.fcl.easy
 
 import android.app.Activity
 import android.util.Log
+import android.widget.Toast
 import com.tungsten.fcl.setting.Accounts
 import com.tungsten.fcl.setting.Profiles
 import com.tungsten.fcl.ui.version.Versions
@@ -52,14 +53,20 @@ object EasyLauncher {
 
     /**
      * 真正启动。调用前必须先过 [preflight]。
+     *
+     * @return false 表示启动流程在同步阶段就抛异常（已提示用户），调用方应解除按钮锁；
+     *         true 只代表启动任务已交给 FCL，异步失败仍由 FCL 自己的错误界面处理。
      */
-    fun launch(activity: Activity) {
-        try {
+    fun launch(activity: Activity): Boolean {
+        return try {
             val profile = Profiles.getSelectedProfile()
             profile.selectedVersion = EasyContract.TARGET_VERSION
             Versions.launch(activity, profile, EasyContract.TARGET_VERSION)
+            true
         } catch (e: Throwable) {
             Log.e(TAG, "启动失败", e)
+            Toast.makeText(activity, "启动失败，请再点一次开始游戏", Toast.LENGTH_LONG).show()
+            false
         }
     }
 }

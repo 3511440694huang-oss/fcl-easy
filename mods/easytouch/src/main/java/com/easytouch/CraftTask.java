@@ -137,6 +137,14 @@ public final class CraftTask {
         nextActionNanos = now + intervalNanos;
     }
 
+    /**
+     * 立即结束当前长按状态，不补发点击。用于界面已处理其他点击（例如点「整理」）或
+     * 收到一次新的左键按下时：后者意味着上一次松开事件没有到达，先复位避免旧状态继续生效。
+     */
+    public static void cancel() {
+        reset();
+    }
+
     private static void reset() {
         trackedScreen = null;
         slotIndex = -1;

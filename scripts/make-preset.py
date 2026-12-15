@@ -103,6 +103,11 @@ class Collector:
         if disk.name.startswith("veinminer-client-"):
             self.skipped.append(f"排除 Veinminer 客户端附庸: {arc}")
             return True
+        # Controlify 只服务手柄；手机无手柄时每次启动都报 HID/libudev 错误，
+        # 且唯一被 Zoomify 依赖的 YACL 已作为独立 mod 随包提供。
+        if disk.name.startswith("controlify-"):
+            self.skipped.append(f"排除 Controlify: {arc}")
+            return True
         if "/config/Veinminer/update/" in f"/{arc}":
             self.skipped.append(f"排除 Veinminer 更新暂存: {arc}")
             return True

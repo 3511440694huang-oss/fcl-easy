@@ -123,4 +123,48 @@ class EasyCommandParserTest {
         assertEquals(EasyAction.LIST, commands("#查").single().action)
         assertEquals(EasyAction.HELP, commands("#帮助").single().action)
     }
+
+    @Test
+    fun `服务器指令覆盖无参地址开关`() {
+        val show = commands("#服务器").single()
+        assertEquals(EasyAction.SERVER, show.action)
+        assertTrue(show.args.isEmpty())
+        assertTrue(show.items.isEmpty())
+
+        val set = commands("#服务器 frp-sea.com:51609").single()
+        assertEquals(EasyAction.SERVER, set.action)
+        assertEquals(listOf("frp-sea.com:51609"), set.args)
+        assertTrue(set.items.isEmpty())
+
+        val off = commands("#服务器 关").single()
+        assertEquals(EasyAction.SERVER, off.action)
+        assertEquals(listOf("关"), off.args)
+
+        val on = commands("#服务器 开").single()
+        assertEquals(EasyAction.SERVER, on.action)
+        assertEquals(listOf("开"), on.args)
+    }
+
+    @Test
+    fun `服务器指令保留 IPv6 方括号`() {
+        val cmd = commands("#服务器 [2001:db8::1]:25565").single()
+        assertEquals(EasyAction.SERVER, cmd.action)
+        assertEquals(listOf("[2001:db8::1]:25565"), cmd.args)
+    }
+
+    @Test
+    fun `服务器指令仍受网址与路径红线约束`() {
+        for (bad in listOf(
+            "#服务器 http://frp-sea.com:51609",
+            "#服务器 https://frp-sea.com",
+            "#服务器 frp-sea.com/abc",
+            "#服务器 ..\\server",
+            "#服务器 www.frp-sea.com",
+            "#服务器 C:/servers"
+        )) {
+            val bads = invalids(bad)
+            assertEquals("应当拒绝：$bad", 1, bads.size)
+            assertEquals(Instruction.Invalid.Reason.URL_OR_PATH, bads[0].reason)
+        }
+    }
 }

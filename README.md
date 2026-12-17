@@ -10,7 +10,7 @@
 ![Platform](https://img.shields.io/badge/Android-8.0%2B-green.svg)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11-orange.svg)
 ![Fabric Loader](https://img.shields.io/badge/Fabric_Loader-0.20.1-blueviolet.svg)
-![Version](https://img.shields.io/badge/version-v1.14-informational.svg)
+![Version](https://img.shields.io/badge/version-v1.15-informational.svg)
 
 ## 项目性质
 
@@ -25,10 +25,10 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 | 模组加载器 | Fabric Loader 0.20.1（游戏运行时 Java 21） |
 | Android | minSdk 26（Android 8.0），targetSdk 34，compileSdk 35；仅 arm64-v8a |
 | 应用包名 | `com.tungsten.fcl.easy`（namespace 保持 `com.tungsten.fcl`） |
-| 当前版本 | v1.14（预置包 `PRESET_VERSION=10`） |
+| 当前版本 | v1.15（预置包 `PRESET_VERSION=11`） |
 | 许可 | GPL-3.0，见 [LICENSE](LICENSE) |
 
-> 版本号说明：对外发行版本为 v1.14；Android 构建的 `versionName` / `versionCode` 在 `FCL/build.gradle.kts` 的 `defaultConfig` 中维护，当前为 1.3.5.4 / 1354（基于上游 1.3.5.2）。
+> 版本号说明：对外发行版本为 v1.15；Android 构建的 `versionName` / `versionCode` 在 `FCL/build.gradle.kts` 的 `defaultConfig` 中维护，当前为 1.3.5.5 / 1355（基于上游 1.3.5.2）。
 
 ## 功能
 
@@ -39,6 +39,7 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 - v1.12 性能与稳定性优化：自研 EasyTouch 1.2.0 的「整理」改为先合并同物品同组件的未满堆叠、再排序；移除无手柄环境下每次启动都会报 HID/libudev 错误的 Controlify，并把 Zoomify 依赖的 YACL 提为独立模组；关闭 Xaero/ModMenu 启动更新检查与 Veinminer 统计上报，开启 REI 缓存渲染；客户端模拟距离 12→6（与 2 区块渲染距离匹配），服务端 8→6，并移除服务端无效的纯客户端 mod。
 - v1.13 代码级性能与稳定性改造：启动器删除多余的资源/库缓存拷贝（约 500MB 双份空间；首次补齐 445MB 资源也不再写入缓存），异常退出完整性校验由 435MB 全量 SHA-1（实测约 3.1s）改为按索引长度（约 13ms）；首次运行环境改为并行解压并引入 `RUNTIME_VERSION` 标记，预置/运行库标记原子写；`GameOption` 读到游戏写文件的半行/空文件时保留旧值并延迟重试，内容未变不落盘；Splash 去掉无效的运行库探测（同时消除损坏 `version` 文件导致的 `NumberFormatException`），就绪判断移到 IO 线程；启动链路加入 `EasyPerf` 分段计时。随包 mod：15 个 jar 剥离 466 个非中英语言文件（原始约 5.53MB），Tom's Storage 与 BetterF3 去掉被顶层 21.11.169 覆盖的内嵌 cloth-config（各省 1.1MB / 625 类），Iris 关闭启动期无超时更新请求；EasyTouch 1.3.0 缓存按钮槽位判定/文字宽度、排序比较不再分配临时字符串、加入异常保护；新增 EasyBoost 1.0.0（背包/REI/暂停等界面遮挡时跳过 Xaero 小地图的每帧预处理，尊重 `hide_minimap_under_screen`，聊天界面与 Xaero 自有界面不跳过）。BetterF3 与 Iris 保留（FCL 屏幕控制器有 F3 按钮；用户有光影包）；预置包 287 文件 / 30 客户端 mod / 7 服务端 mod / `PRESET_VERSION=9`。
 - v1.14 内容更新：随包新增 **Farmer's Delight Refabricated 3.6.16（农夫乐事）**，为 1.21.11 Fabric 提供卷心菜、洋葱、番茄、稻米与野生变种，厨锅、砧板、煎锅、炉灶、橱柜，沃土（有机肥料放置后自然转化）与大量料理；全部右键/界面交互，不依赖键盘，触屏与鼠标均可使用，模组自带 REI 配方展示，仅依赖 Fabric API。客户端预置包与服务端同步加入；预置包 288 文件 / 31 客户端 mod / 8 服务端 mod / `PRESET_VERSION=10`。
+- v1.15 联机与配置打包：新增 `#服务器` 指令与自动直连——`#服务器 地址` 把服务器写进 `versions/<实例>/.easy_server.json` 并更新多人游戏列表 `servers.dat`，之后每次点「开始游戏」由 FCL 通过 `VersionSetting.serverIp`（1.21.11 下为 `--quickPlayMultiplayer`）直接进服；`#服务器 关` 关闭自动直连，`#服务器 开` 恢复，`#服务器` 查询当前设置。预置包按当前客户端状态冻结：31 个客户端 mod、全部 mod 配置（Farmer's Delight、Xaero、REI、Iris 等；仍不含存档、日志、航点/地图数据与账户文件）、gzip 压缩的 `servers.dat` 与 `.easy_server.json`，共 305 文件 / `PRESET_VERSION=11`；v1.14 及更早预置包里的旧版未压缩 `servers.dat` 在升级解压时会被 gzip 版修复，合法的自建服务器列表不会被覆盖。
 - 预置包采用“只补缺失文件”的方式解压，已有存档、已有配置不会被覆盖；写文件先落 `.part` 再原子改名，系统中断不会留下被当成“已存在”的半截 jar，`libraries/versions` 下的截断 jar/json 会按 zip 长度自动重解。运行库是否就绪按 `version` 文件 + 入口文件判断，不以“目录非空”冒充安装完成。完成后若应用内没有可用账户（或已有用户名不合法）会要求输入名字（允许字母、数字、下划线，3–16 位）。
 - 准备过程有中文进度与失败原因，失败可原地重试。返回键直接退出应用，不进入任何技术界面。
 - 首页只保留三个入口：**开始游戏**、**安装新内容**、**浏览模组**；工具栏右侧提供“自动 / 横屏 / 竖屏”切换。
@@ -47,7 +48,8 @@ FCL-Easy 是社区维护的**非官方 Fork**，与 FCL-Team 没有隶属、合�
 ### 指令安装新内容
 
 - 在“安装新内容”页粘贴文字，一行一条指令，支持批量执行；全角符号、多余空白、复制时附带的引用装饰会被归一化处理。
-- 指令动作是闭集：`#装`、`#卸`、`#查`、`#源`、`#修`、`#重置配置`、`#帮助`、`#版本`；条目写法为 `[类型:]名字[@版本]`，类型支持模组、资源包、光影，名字支持中文别名。
+- 指令动作是闭集：`#装`、`#卸`、`#查`、`#源`、`#服务器`、`#修`、`#重置配置`、`#帮助`、`#版本`；条目写法为 `[类型:]名字[@版本]`，类型支持模组、资源包、光影，名字支持中文别名。
+- `#服务器 地址` 设置并开启自动直连（如 `#服务器 frp-sea.com:51609`），同时更新 `servers.dat`；`#服务器 关` / `#服务器 开` 关闭或恢复自动直连，不带参数时查询当前设置。地址只接受 `host[:port]`，不能带 URL 或路径（仍受下面的红线约束）。
 - 指令中禁止出现 URL、`/`、`\` 与盘符路径，命中即整行拒绝并提示；下载地址由应用向 Modrinth 查询得到，不采用指令里的链接。
 - `#装` 会按当前实例选择兼容的 MC 1.21.11 + Fabric 版本，递归补齐 required 前置依赖（上限 5 层），下载后校验 SHA-1，写入 `.easy_installed.json`；同一文件重复安装会跳过。
 - `#修` 依据安装清单重新下载缺失或校验失败的内容；`#重置配置` 从预置包恢复 `options.txt` 与 `config/`（恢复前备份 `options.txt`）；`#源` 切换自动 / 官方 / 镜像。
@@ -198,7 +200,7 @@ FCL_MINECRAFT_DIR=/path/to/.minecraft python3 scripts/make-preset.py
 #       FCL/src/main/assets/easy/preset-manifest.json（本地生成，不要提交）
 ```
 
-预置包内容由 `scripts/make-preset.py` 白名单收集，自动排除存档、日志、小地图与账户文件。`PRESET_VERSION` 在 `FCL/src/main/java/com/tungsten/fcl/easy/EasyContract.kt` 中维护，修改预置内容后必须递增。若实例尚未安装 EasyTouch，请先按 [mods/easytouch/README.md](mods/easytouch/README.md) 构建并放入实例的 `mods/` 目录，再生成预置包。
+预置包内容由 `scripts/make-preset.py` 白名单收集，自动排除存档、日志、小地图/航点数据与账户文件；`config/` 下的 mod 配置（含 `config/xaero`）会完整带入。`PRESET_VERSION` 在 `FCL/src/main/java/com/tungsten/fcl/easy/EasyContract.kt` 中维护，修改预置内容后必须递增。若实例尚未安装 EasyTouch，请先按 [mods/easytouch/README.md](mods/easytouch/README.md) 构建并放入实例的 `mods/` 目录，再生成预置包。
 
 ### 通用环境构建
 
@@ -227,7 +229,7 @@ bash build.sh :FCL:testFordebugUnitTest # 只跑单元测试
 
 - `release` 与默认 `fordebug` 变体当前使用 `FCLDebugKey`，即仓库根目录的 `debug-key.jks`（别名与口令见 `FCL/build.gradle.kts`）。这是公开调试证书，**只适合测试与内部分发，正式公开发布前必须替换为自己的生产 keystore**。
 - 公开仓库不包含任何 `.jks` / `.pepk`。克隆后如需按当前配置构建，请自行准备 `debug-key.jks`；否则需要修改 `FCL/build.gradle.kts` 的 `signingConfigs` 指向你的 keystore。`debug` 变体使用 `FCLKey`（`key-store.jks`），口令来自 `FCL_KEYSTORE_PASSWORD` 或 `local.properties` 的 `pwd`，同样不入库。
-- 更新覆盖安装依赖“包名 + 签名一致”；请妥善保管长期使用的签名密钥。当前 `versionName` / `versionCode` 为 1.3.5.4 / 1354，正式发版前请确认递增并与交付文档一致。
+- 更新覆盖安装依赖“包名 + 签名一致”；请妥善保管长期使用的签名密钥。当前 `versionName` / `versionCode` 为 1.3.5.5 / 1355，正式发版前请确认递增并与交付文档一致。
 - 仓库不包含 GitHub Actions 等 CI 配置：预置包与签名密钥均不在仓库中，发布产物应在本地构建和签名。
 
 ## 目录结构
@@ -287,7 +289,8 @@ FCL-Easy/
 - 联机时，VeinMiner、Actually Harvest、Farmer's Delight 等服务端相关 mod 需要服务端也安装；本仓库与预置包不包含联机服务端。
 - 中文名索引来自静态 `mod.csv`，与 Modrinth 最新项目可能存在时间差；解析失败会给出中文提示，不会猜测安装。镜像只加速元数据，不保证文件下载速度。
 - `release` 当前使用调试证书签名；正式对外分发前应替换生产签名并与所有已安装用户使用同一把钥匙，否则无法覆盖升级。`preset.zip` 不在仓库中，没有该文件时首次启动会失败。
-- 版本记录中的 v1.8–v1.13 为历史构建，当前源码对应 v1.14。
+- 自动直连依赖群主服务器与穿透在线；想单机时发 `#服务器 关`，回服发 `#服务器 开`。
+- 版本记录中的 v1.8–v1.14 为历史构建，当前源码对应 v1.15。
 
 ## 许可与致谢
 
@@ -321,3 +324,4 @@ FCL-Easy/
 - **v1.12**：性能与稳定性优化——EasyTouch 1.2.0「整理」先合并同物品同组件堆叠再排序（不跨区域、不合并不同组件），并复位长按状态、缓存按钮文字；移除 Controlify（消除 HID/libudev/SDL 启动报错），YACL 提为独立模组保留 Zoomify；关闭 Xaero 联网/更新检查、ModMenu 更新检查、Veinminer 统计上报，开启 REI 缓存渲染、Xaero 世界地图常驻区域 300→128；客户端模拟距离 12→6、服务端 8→6；移除服务端无效的 BadOptimizations；启动时跳过离线无用的 authlib-injector 更新检查；预置解压改 `.part` 原子落盘并把运行库完整性从“目录非空”改成 `version` + 入口文件校验，自举进程级串行防旋转重建重复解压；自动内存分配不再超过当前可用内存；模组安装全局串行，更新换文件名时自动停用旧 jar；不再每 3 天清空 FCL 的资产/库缓存；开始游戏按钮锁延长到 5 秒并显示同步启动失败提示；预置包 286 个文件 / 29 个客户端 mod / 7 个服务端 mod；`PRESET_VERSION=8`。
 - **v1.13**：代码级性能与稳定性改造——启动器删除 445MB 资源 + 78MB 库的冗余缓存拷贝（含首次下载资源时的缓存写入），异常完整性校验 SHA-1→长度，运行环境并行解压与版本标记，`GameOption` 半写保护/内容未变不写，Splash 去死探测，就绪状态经 Intent 传递，启动分段计时；随包 mod 语言/重复依赖精简（466 文件 / 5.53MB 原始，2 个内嵌 cloth-config），Iris 关闭启动联网检查，EasyTouch 1.3.0，新增 EasyBoost 1.0.0；保留 BetterF3/Iris；预置包 287 个文件 / 30 个客户端 mod / 7 个服务端 mod；`PRESET_VERSION=9`。
 - **v1.14**：新增 Farmer's Delight Refabricated 1.21.11-3.6.16（农夫乐事，1.21.11 Fabric）——提供卷心菜、洋葱、番茄、稻米与野生变种，厨锅、砧板、煎锅、炉灶、橱柜，沃土（Rich Soil）与大量料理；纯右键/界面交互，不依赖键盘，模组自带 REI 配方展示，仅依赖 Fabric API。客户端预置包与服务端同步加入；客户端 31 个 mod、服务端 8 个 mod，预置包 288 个文件（FD 再精简 42 个非中英语言文件）；`PRESET_VERSION=10`。
+- **v1.15**：新增 `#服务器` 指令（设置/查看/开关自动直连，同步 `servers.dat`），`EasyLauncher` 启动时把地址注入 FCL `VersionSetting.serverIp` 走 `--quickPlayMultiplayer`；修复 v1.14 及更早预置的未压缩 `servers.dat` 升级，保留已 gzip 的自建列表；预置包按当前游戏目录重收（31 客户端 mod、全部 mod 配置含 `config/xaero`、gzip `servers.dat` 与 `.easy_server.json`），305 文件；`PRESET_VERSION=11`。

@@ -72,6 +72,17 @@ object EasyCommandExecutor {
     private const val MSG_REPAIR_DONE = "检查完成，修好了 %d 个文件"
     private const val MSG_NO_CONTENT = "现在还没装额外内容"
     private const val MSG_RESET_DONE = "配置已恢复成预置默认"
+    private const val MSG_SERVER_USAGE = "用法：#服务器 地址（如 frp-sea.com:51609） / #服务器 开 / #服务器 关"
+    private const val MSG_SERVER_CURRENT = "当前服务器：%s"
+    private const val MSG_SERVER_NOT_SET = "还没设置过群主服务器地址"
+    private const val MSG_SERVER_AUTO_ON = "自动进服：已开启"
+    private const val MSG_SERVER_AUTO_OFF = "自动进服：已关闭"
+    private const val MSG_SERVER_SET = "已设置群主服务器：%s\n下次点开始游戏会直接进服"
+    private const val MSG_SERVER_CLOSED = "自动进服已关闭，下次点开始游戏会先进主菜单"
+    private const val MSG_SERVER_REOPENED = "自动进服已开启，下次点开始游戏会直接进服"
+    private const val MSG_SERVER_NEED_ADDRESS = "还没设置过服务器地址，请先发：#服务器 地址"
+    private const val MSG_SERVER_SAVE_FAILED = "服务器设置没保存成功，请再试一次"
+    private const val MSG_SERVER_LIST_FAILED = "服务器列表没更新成功，但自动进服设置已保存"
 
     private const val MANIFEST_VERSION = 1
 
@@ -152,6 +163,7 @@ object EasyCommandExecutor {
         EasyAction.REMOVE -> remove(context, command, index)
         EasyAction.LIST -> listInstalled(context, index)
         EasyAction.SOURCE -> setSource(context, command)
+        EasyAction.SERVER -> server(command)
         EasyAction.REPAIR -> repair(context, index, basePercent, onProgress)
         EasyAction.RESET_CONFIG -> resetConfig(context, basePercent, onProgress)
         EasyAction.HELP -> Outcome(true, listOf(context.getString(R.string.easy_cmd_help_body)))
@@ -800,6 +812,74 @@ object EasyCommandExecutor {
         } catch (t: Throwable) {
             Log.w(TAG, "切换下载源失败", t)
             Outcome(false, listOf(context.getString(R.string.easy_err_download)))
+        }
+    }
+
+    // -------------------------------------------------------------- #服务器
+
+    /**
+     * `#服务器`：把群主服务器写进 `.easy_server.json` 并同步 `servers.dat`。
+     *
+     * 这些操作只碰本地配置，不联网、不依赖 FCL 配置初始化，所以成功与否都直接给中文结果。
+     * 语义见 README / CONTRACT.md 5.2：
+     * - 无参数：显示当前地址、自动进服开关与用法；
+     * - `<地址>`：规范化后开启自动进服并更新多人游戏列表；
+     * - `关`（关闭/off）：保留地址，只关自动进服；
+     * - `开`（开启/on）：用已保存的地址重新开启自动进服。
+     */
+    private fun server(command: Instruction.Command): Outcome {
+        val state = EasyServerSettings.load()
+        val args = command.args
+        if (args.isEmpty()) {
+            val lines = ArrayList<String>()
+            if (state.configured && state.address.isNotEmpty()) {
+                lines.add(MSG_SERVER_CURRENT.format(state.address))
+            } else {
+                lines.add(MSG_SERVER_NOT_SET)
+            }
+            lines.add(if (state.launchAddress.isNotEmpty()) MSG_SERVER_AUTO_ON else MSG_SERVER_AUTO_OFF)
+            lines.add(MSG_SERVER_USAGE)
+            return Outcome(true, lines)
+        }
+        if (args.size > 1) return Outcome(false, listOf(MSG_SERVER_USAGE))
+
+        val argument = args[0]
+        return when (argument.lowercase()) {
+            "关", "关闭", "off" -> {
+                if (!state.configured || state.address.isEmpty()) {
+                    Outcome(false, listOf(MSG_SERVER_NEED_ADDRESS, MSG_SERVER_USAGE))
+                } else if (EasyServerSettings.save(state.address, false)) {
+                    Outcome(true, listOf(MSG_SERVER_CLOSED))
+                } else {
+                    Outcome(false, listOf(MSG_SERVER_SAVE_FAILED))
+                }
+            }
+
+            "开", "开启", "on" -> {
+                if (!state.configured || state.address.isEmpty()) {
+                    Outcome(false, listOf(MSG_SERVER_NEED_ADDRESS, MSG_SERVER_USAGE))
+                } else if (EasyServerSettings.save(state.address, true)) {
+                    Outcome(true, listOf(MSG_SERVER_REOPENED))
+                } else {
+                    Outcome(false, listOf(MSG_SERVER_SAVE_FAILED))
+                }
+            }
+
+            else -> {
+                val address = EasyServerSettings.normalizeAddress(argument)
+                if (address == null) {
+                    Outcome(false, listOf(MSG_SERVER_USAGE))
+                } else if (!EasyServerSettings.save(address, true)) {
+                    Outcome(false, listOf(MSG_SERVER_SAVE_FAILED))
+                } else {
+                    val lines = ArrayList<String>()
+                    lines.add(MSG_SERVER_SET.format(address))
+                    if (!EasyServerSettings.updateServerList(address)) {
+                        lines.add(MSG_SERVER_LIST_FAILED)
+                    }
+                    Outcome(true, lines)
+                }
+            }
         }
     }
 

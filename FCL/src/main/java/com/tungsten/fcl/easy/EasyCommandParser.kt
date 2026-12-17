@@ -1,7 +1,7 @@
 package com.tungsten.fcl.easy
 
 /**
- * 动作闭集。CONTRACT.md 5.2 只认这 8 个，多一个都不加，未知动作一律拒绝。
+ * 动作闭集。CONTRACT.md 5.2 只认这 9 个（v1.15 新增 `#服务器`），多一个都不加，未知动作一律拒绝。
  */
 enum class EasyAction {
     /** `#装` */
@@ -15,6 +15,9 @@ enum class EasyAction {
 
     /** `#源` */
     SOURCE,
+
+    /** `#服务器`：设置/查看/开关群主服务器与自动直连 */
+    SERVER,
 
     /** `#修` */
     REPAIR,
@@ -116,6 +119,7 @@ object EasyCommandParser {
     /** 动作闭集。按词长降序排，保证「重置配置」不会被当成「重置」+「配置」。 */
     private val ACTION_WORDS: List<Pair<String, EasyAction>> = listOf(
         "重置配置" to EasyAction.RESET_CONFIG,
+        "服务器" to EasyAction.SERVER,
         "帮助" to EasyAction.HELP,
         "版本" to EasyAction.VERSION,
         "装" to EasyAction.INSTALL,
@@ -269,9 +273,10 @@ object EasyCommandParser {
                 lineNo, raw, Instruction.Invalid.Reason.UNKNOWN_ACTION, rest.take(12)
             )
         val action = actionWord.second
-        // 动作后面可能紧跟表情或装饰符号（`#装🧩 钠`），先剥掉再分词
+        // 动作后面可能紧跟表情或装饰符号（`#装🧩 钠`），先剥掉再分词。
+        // `[` 必须保留：#服务器 支持 [IPv6]:port，不能被当成装饰符号吃掉。
         val tail = rest.substring(actionWord.first.length).trim()
-            .dropWhile { !it.isLetterOrDigit() && it != '"' && it != ':' && it != '@' }
+            .dropWhile { !it.isLetterOrDigit() && it != '"' && it != ':' && it != '@' && it != '[' }
         val tokens = tokenize(tail)
 
         val items = ArrayList<EasyItem>()

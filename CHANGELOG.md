@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.3.5.5] - 2026-12-17
+
+### 中文
+
+#### ✨ 新功能
+
+1. **`#服务器` 指令与自动直连**：在「安装新内容」粘贴 `#服务器 frp-sea.com:51609`，即可把服务器地址写入实例的 `.easy_server.json` 并更新多人游戏列表 `servers.dat`，之后点「开始游戏」时由 FCL 通过 `VersionSetting.serverIp`（1.21.11 下为 `--quickPlayMultiplayer`）直接进入该服务器。支持 `#服务器` 查询当前设置、`#服务器 关` 关闭自动直连、`#服务器 开` 恢复；地址只接受 `host[:port]`，仍受指令 URL/路径红线约束。配置存在且开启时每次启动生效；配置文件缺失或解析失败时不改动 FCL 原有 `serverIp`，不影响启动。
+2. **预置包按当前客户端重新冻结**：重新收集当前实例的 31 个客户端 mod 与全部 mod 配置（含 Farmer's Delight、Xaero mini/world-map、REI、Iris、`options.txt` 等；仍排除存档、日志、航点/地图数据与账户文件），并带入 `.easy_server.json` 与 gzip 压缩的 `servers.dat`；预置包 305 文件，`PRESET_VERSION=11`。
+
+#### 🛠 稳定性
+
+1. **旧版 `servers.dat` 升级修复**：v1.14 及更早预置包写入的是未压缩 NBT，Minecraft 无法读取。v1.15 升级解压时检测目标 `servers.dat` 的 gzip 魔数，不是 gzip 就用预置包里的 gzip 版修复；已经是 gzip 的用户自建服务器列表保持不动。`.easy_server.json` 作为用户配置不在升级时按长度覆盖。
+
+### English
+
+#### ✨ New Features
+
+1. **`#服务器` command and auto-connect**: paste `#服务器 frp-sea.com:51609` into Install New Content to write the server address into the instance's `.easy_server.json` and the multiplayer list `servers.dat`; the next Start Game launch then sets FCL's `VersionSetting.serverIp`, which becomes `--quickPlayMultiplayer` on 1.21.11, and joins the server directly. `#服务器` queries the current setting, `#服务器 关` disables auto-connect and `#服务器 开` restores it. Only `host[:port]` addresses are accepted and the existing URL/path red line still applies. When the config is missing or unreadable the FCL `serverIp` is left untouched and launching is unaffected.
+2. **Preset refreshed from the current client**: the preset now carries the 31 installed client mods and all current mod configuration (Farmer's Delight, Xaero minimap/world map, REI, Iris, `options.txt`, etc.; saves, logs, waypoint/map data and account files are still excluded), plus `.easy_server.json` and a gzip-compressed `servers.dat`; 305 files, `PRESET_VERSION=11`.
+
+#### 🛠 Stability
+
+1. **Upgrade repair for old `servers.dat`**: presets up to v1.14 wrote an uncompressed NBT file that Minecraft cannot read. During the v1.15 upgrade extraction, the target `servers.dat` is checked for the gzip magic bytes and replaced with the preset's gzip version when needed; an existing gzip server list created by the user is left untouched. `.easy_server.json` is treated as user configuration and is not overwritten by size on upgrade.
+
+
 ## [1.3.5.4] - 2026-12-16
 
 ### 中文

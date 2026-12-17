@@ -45,7 +45,7 @@
     <string name="easy_cmd_done_hint">回到首页点「开始游戏」就能用上</string>
     <string name="easy_cmd_help">不知道粘贴什么？点这里看说明</string>
     <string name="easy_cmd_help_title">指令说明</string>
-    <string name="easy_cmd_help_body">群主会在群里发「指令」，你把它整段复制，粘贴到上面的框里，点「开始安装」就行。\n\n常用指令：\n#装 钠 —— 装一个叫「钠」的优化模组\n#卸 钠 —— 卸载\n#查 —— 看看现在装了什么\n#修 —— 游戏出问题时用这个修复\n#源 —— 切换下载源\n#重置配置 —— 恢复默认设置\n#版本 —— 查看版本信息\n#帮助 —— 看这段说明\n\n一条指令一行，可以一次粘贴很多行。</string>
+    <string name="easy_cmd_help_body">群主会在群里发「指令」，你把它整段复制，粘贴到上面的框里，点「开始安装」就行。\n\n常用指令：\n#装 钠 —— 装一个叫「钠」的优化模组\n#卸 钠 —— 卸载\n#查 —— 看看现在装了什么\n#修 —— 游戏出问题时用这个修复\n#源 —— 切换下载源\n#服务器 地址 —— 设置群主的服务器，之后点开始游戏直接进服\n#服务器 关 —— 关闭自动进服（想再进服用 #服务器 开）\n#重置配置 —— 恢复默认设置\n#版本 —— 查看版本信息\n#帮助 —— 看这段说明\n\n一条指令一行，可以一次粘贴很多行。</string>
     <string name="easy_cmd_reject_url">指令里不能带网址，请找群主要正确的指令</string>
     <string name="easy_cmd_reject_unknown">看不懂这一行：%1$s</string>
     <string name="easy_cmd_line_progress">(%1$d/%2$d) %3$s</string>

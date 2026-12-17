@@ -27,7 +27,7 @@ python3 scripts/make-preset.py --src /path/to/.minecraft --out FCL/src/main/asse
 
 - 游戏目录中必须存在 `versions/fabric-loader-0.20.1-1.21.11` 实例，以及对应的 `libraries/` 与 `versions/1.21.11/` 文件。
 - `presetVersion` 从 `FCL/src/main/java/com/tungsten/fcl/easy/EasyContract.kt` 的 `PRESET_VERSION` 读取；修改预置内容后需同步递增该常量，应用才会在升级时重新解压。
-- 生成器只按白名单收集文件，不会带入存档、日志、小地图数据或账户文件。
+- 生成器只按白名单收集文件，不会带入存档、日志、小地图/航点数据、命令历史或账户文件；`config/` 下的 mod 配置（含 `config/xaero`）会随包。
 - 生成后可以直接构建 APK；**不要把 `preset.zip` / `preset-manifest.json` 加入 Git**。
 
 ## 为什么不入库

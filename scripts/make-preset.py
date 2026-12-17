@@ -63,6 +63,7 @@ INSTANCE_EXCLUDE_PREFIX = ("XaeroWaypoints_BACKUP",)
 INSTANCE_EXCLUDE_FILES = {
     "usercache.json",
     "servers.dat_old",
+    "command_history.txt",   # 玩家在游戏里输入过的命令，属于个人数据，不随包分发
     "icon.png",              # 版本图标，各人不同
 }
 
@@ -214,8 +215,11 @@ class Collector:
                         continue
                     self.add(Path(root) / f, f"versions/{TARGET_VERSION}/{f}")
             else:
-                # 子目录内部：正常递归，但排掉私有目录
-                dirs[:] = [d for d in dirs if d not in INSTANCE_EXCLUDE_DIRS]
+                # 子目录内部：正常递归。config/ 下全部保留（含 config/xaero 小地图配置；
+                # 顶层的 xaero/ 是航点与地图数据，本来就不在白名单里，不会被打包）；
+                # 其余白名单目录仍排掉私有目录名。
+                if rel_root.parts and rel_root.parts[0] != "config":
+                    dirs[:] = [d for d in dirs if d not in INSTANCE_EXCLUDE_DIRS]
                 for f in files:
                     if f in INSTANCE_EXCLUDE_FILES:
                         continue

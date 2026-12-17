@@ -5,6 +5,7 @@ import android.util.Log
 import android.widget.Toast
 import com.tungsten.fcl.setting.Accounts
 import com.tungsten.fcl.setting.ConfigHolder
+import com.tungsten.fcl.setting.Profile
 import com.tungsten.fcl.setting.Profiles
 import com.tungsten.fcl.ui.version.Versions
 
@@ -60,6 +61,11 @@ object EasyLauncher {
     /**
      * 真正启动。调用前必须先过 [preflight]。
      *
+     * v1.15：接入 `#服务器` 指令写入的自动进服配置（`.easy_server.json`）。FCL 原生只支持在
+     * 版本设置里手填「自动进入服务器」，这里在启动前把它接到 `VersionSetting.serverIp` 上：
+     * 开启自动进服则直连群主服务器，关闭则清空（进主菜单）；没有配置文件时完全不碰它，
+     * 保持 FCL 原有行为。具体见 [applyEasyServerSettings]。
+     *
      * @return false 表示启动流程在同步阶段就抛异常（已提示用户），调用方应解除按钮锁；
      *         true 只代表启动任务已交给 FCL，异步失败仍由 FCL 自己的错误界面处理。
      */
@@ -67,12 +73,40 @@ object EasyLauncher {
         return try {
             val profile = Profiles.getSelectedProfile()
             profile.selectedVersion = EasyContract.TARGET_VERSION
+            // 必须在 Versions.launch 之前生效：启动器拼参数时读取 serverIp。
+            applyEasyServerSettings(profile)
             Versions.launch(activity, profile, EasyContract.TARGET_VERSION)
             true
         } catch (e: Throwable) {
             Log.e(TAG, "启动失败", e)
             Toast.makeText(activity, "启动失败，请再点一次开始游戏", Toast.LENGTH_LONG).show()
             false
+        }
+    }
+
+    /**
+     * FCL-Easy 的自动进服接线（v1.15）。
+     *
+     * - `configured == false`（`.easy_server.json` 不存在或解析失败）：不修改 `serverIp`，
+     *   与安装本定制版之前的 FCL 行为完全一致（用户自己在 FCL 里配的自动进服仍然有效）。
+     * - `configured == true`：把 `serverIp` 设为 `state.launchAddress`——开启自动进服时是
+     *   群主地址，关闭时是空串（进主菜单）。FCL 的启动器对非空 `serverIp` 在 1.20+ 会加
+     *   `--quickPlayMultiplayer`，核心启动代码不用改。
+     *
+     * 整段异常只记日志，绝不能阻断游戏启动（配置坏了也要能进游戏）。
+     */
+    private fun applyEasyServerSettings(profile: Profile) {
+        try {
+            val state = EasyServerSettings.load()
+            if (!state.configured) return
+            profile.getVersionSetting(EasyContract.TARGET_VERSION).serverIp = state.launchAddress
+            Log.i(
+                TAG,
+                if (state.launchAddress.isEmpty()) "自动进服已关闭，本次进入主菜单"
+                else "自动进服已开启，本次启动后直连服务器"
+            )
+        } catch (e: Throwable) {
+            Log.w(TAG, "应用自动进服配置失败，沿用 FCL 当前服务器设置", e)
         }
     }
 }

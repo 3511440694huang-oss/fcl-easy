@@ -419,6 +419,8 @@ object EasyBootstrap {
                         // 的话，用户的配置、存档、mod 一律原样保留，预置包只补空缺。
                         // 例外：libraries/versions 下不可变的 jar/json 如果长度与压缩包不一致，
                         // 说明上次解压被系统杀掉，留下截断文件；必须重解，否则永远修不回来。
+                        // v1.15：servers.dat 不是合法 gzip（旧预置写入的是未压缩 NBT）也重解，
+                        // 见 [shouldRepairImmutableFile]。
                         val needsWrite = !target.isFile || shouldRepairImmutableFile(target, entry, sourceSizes)
                         if (needsWrite) {
                             // 先写 .part 再原子改名：解压中断只会留下 .part，
@@ -697,14 +699,33 @@ object EasyBootstrap {
     /**
      * 只修复预置包里「不可变」的游戏文件；config/options 等用户可编辑文件长度变化是正常的，
      * 不能按 zip 里的长度覆盖。jar 与版本 json 被截断则一定是坏文件。
+     *
+     * v1.15：`servers.dat` 单独处理。旧版（v1.14 及更早）预置包写进去的是未压缩 NBT，
+     * 缺少 gzip 魔数，Minecraft 读不了；v1.15 预置包换成了 gzip。本地文件只要不是 gzip
+     * 就返回 true 让预置条目覆盖修复；本地已是合法 gzip（包括用户自己添加过服务器）则
+     * 返回 false 保留用户列表。该判断必须早于下面的长度相等早退，这样旧坏文件即使与
+     * 预置条目碰巧同长度也能被修复。
+     *
+     * v1.15 同时把 `.easy_server.json` 从「versions 下 .json 按长度修复」中豁免：
+     * 它是 `#服务器` 指令会改的用户配置（自动进服地址/开关），已有文件必须保留，
+     * 不能被预置包里的预置地址覆盖；文件缺失时仍走正常提取写入预置值。
      */
     private fun shouldRepairImmutableFile(
         target: File,
         entry: java.util.zip.ZipEntry,
         sourceSizes: Map<String, Long> = emptyMap()
     ): Boolean {
-        if (entry.size < 0 || target.length() == entry.size) return false
         val name = entry.name.replace('\\', '/')
+        // v1.15：`.easy_server.json` 是用户配置（#服务器 会改它），已有文件一律保留，
+        // 不能因为长度与预置条目不同就被覆盖回预置地址；缺失时由 !target.isFile 正常提取。
+        if (name == "versions/${EasyContract.TARGET_VERSION}/.easy_server.json") {
+            return false
+        }
+        // v1.15：旧版预置的 servers.dat 是未压缩 NBT，不是 gzip；必须用预置的 gzip 覆盖修复。
+        if (name == "versions/${EasyContract.TARGET_VERSION}/servers.dat") {
+            return !isGzipFile(target)
+        }
+        if (entry.size < 0 || target.length() == entry.size) return false
         // 实例 mods 目录：用户可以通过 App 更新/替换 mod，不能因为预置包长度不同就覆盖。
         // - 清单记录了改造前大小（sourceSizes）的：本地仍是旧版才替换（另含截断修复）；
         // - 没有记录的：只在文件明显小于预置条目（截断）时修复，其余保留用户版本。
@@ -719,6 +740,26 @@ object EasyBootstrap {
                 (name.startsWith("versions/") &&
                         (name.endsWith(".jar") || name.endsWith(".json") ||
                                 name.contains("/.fabric/")))
+    }
+
+    /**
+     * 文件是否以 gzip 魔数 `1f 8b` 开头。
+     *
+     * 只读前两个字节；空文件、只有一个字节、读失败（文件消失/无权限/IO 错误）都视为
+     * 「不是合法 gzip」，调用方按需要修复处理，重新从预置包释放出已知可用的 gzip。
+     * 读失败只记日志，不抛异常。
+     */
+    private fun isGzipFile(file: File): Boolean {
+        return try {
+            file.inputStream().buffered().use { input ->
+                val b0 = input.read()
+                val b1 = input.read()
+                b0 == 0x1f && b1 == 0x8b
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取 gzip 魔数失败，按需要修复处理：${file.name}", e)
+            false
+        }
     }
 
     /**
